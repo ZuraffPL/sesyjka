@@ -62,6 +62,38 @@ def show_version_history_dialog(parent: Any, app_name: str = "Sesyjka") -> None:
     # Historia wersji
     version_history = [  # type: ignore
         {
+            "version": "0.4.60",
+            "date": "30.12.2026",
+            "changes": [
+                "📊 STATYSTYKI:°",
+                "",
+                "✅ TRZY KARTY DO WYBORU:",
+                "  • Na każdej karcie wybierzesz jedną z ośmiu statystyk.",
+                "  • Porównasz tę samą statystykę dla różnych lat obok siebie.",
+                "  • Sesyjka zapamięta karty i okresy po zamknięciu programu.",
+                "",
+                "✅ PIĘĆ NOWYCH ZESTAWIEŃ:",
+                "  • Wybierz rok lub \u201eWszystkie lata\u201d na każdej karcie.",
+                "  • Sprawdź liczbę osób i ich podział według płci.",
+                "  • Porównaj liczbę sesji i średnią liczbę graczy w każdym miesiącu.",
+                "  • Sprawdź, ile osób zagrało z Tobą tylko raz, a ile częściej.",
+                "  • Sprawdź liczbę sesji i procentowy udział każdej osoby w rankingu.",
+                "  • Porównaj liczbę i udział jednostrzałów oraz sesji kampanii.",
+                "",
+                "🏅 RANKING I WIDOK SZCZEGÓŁOWY:°",
+                "",
+                "✅ PODIUM I TOP 10:",
+                "  • Ten sam wynik daje wspólne miejsce, bez luk w numeracji (1, 2, 2, 3).",
+                "  • Pod medalami widać ksywki wszystkich osób zajmujących dane miejsce.",
+                "  • Kolory w tabeli wyróżniają pierwsze dziesięć miejsc.",
+                "",
+                "✅ WYKRESY I TABELE:",
+                "  • Wykresy z kośćmi i medalami dopasowują się do motywu aplikacji.",
+                "  • Po powiększeniu widać wszystkie 12 miesięcy bez przewijania.",
+                "  • Strzałki przełączają strony rankingu i zestawień miesięcy oraz ról.",
+            ],
+        },
+        {
             "version": "0.4.57",
             "date": "31.10.2026",
             "changes": [

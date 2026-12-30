@@ -1,6 +1,6 @@
 # Sesyjka - TTRPG Base Manager
 
-![Version](https://img.shields.io/badge/version-0.4.57-blue)
+![Version](https://img.shields.io/badge/version-0.4.60-blue)
 ![Python](https://img.shields.io/badge/python-3.14.4-green)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010-lightgrey)
 
@@ -24,6 +24,7 @@ Aplikacja desktopowa do zarządzania danymi związanymi z grami RPG (Tabletop Ro
 - Rejestracja przeprowadzonych sesji
 - Powiązanie z systemami RPG
 - Obsługa graczy i mistrza gry
+- Oznaczenie sesji jako jednostrzału lub części kampanii na potrzeby statystyk
 - **Tryb gry**: Online, Offline lub Na wydarzeniu — widoczny w tabeli jako kolumna, filtrowalny
 - Obsługa sesji GM-less (bez Mistrza Gry)
 
@@ -38,9 +39,22 @@ Aplikacja desktopowa do zarządzania danymi związanymi z grami RPG (Tabletop Ro
 - Strony www i media społecznościowe
 
 ### 📊 Statystyki
-- Automatyczne generowanie wykresów
-- Przycisk ręcznego odświeżania
-- Aktualizacja po każdej operacji CRUD
+
+Na każdej z **trzech kart** wybierz jedną z ośmiu statystyk. Możesz powtórzyć tę samą statystykę na kilku kartach, żeby porównać różne lata. Aplikacja zapamiętuje wybór przy zamknięciu.
+
+Domyślnie karty pokazują sesje według lat, porównanie ról MG i gracza oraz sesje według systemu. Pięć kolejnych zestawień obsługuje wybrany rok i opcję **Wszystkie lata**.
+
+| Statystyka | Co pokazuje |
+|---|---|
+| Gracze według płci | Liczbę różnych osób oraz liczebność i udział procentowy każdej grupy. |
+| Sesje w miesiącu | Liczbę sesji i średnią zapisaną liczbę graczy na sesji, bez MG. |
+| Liczba wspólnych sesji | Ile osób zagrało z Tobą jeden raz, a ile częściej, wraz z procentami. |
+| Ranking graczy | Ksywkę, liczbę sesji i odsetek wszystkich sesji z udziałem danej osoby. Remisy dają wspólne miejsce (1, 2, 2, 3). |
+| Jednostrzały vs Kampanie | Liczbę i odsetek sesji z każdym oznaczeniem. Każda sesja kampanii liczy się osobno. |
+
+Zestawienia osób obejmują graczy i MG z pominięciem głównego użytkownika, jeśli został wskazany. W obrębie jednej sesji każda osoba liczy się raz, nawet jeśli występuje w obu rolach.
+
+Kliknij **Powiększ**, aby zobaczyć pełny rok lub wyróżnione miejsca TOP 10. Strzałki zmieniają strony bez przewijania tabeli. Przy bardzo licznych remisach dalsze ksywki mogą trafić na stronę kontynuacji. Dane odświeżają się automatycznie, a przycisk **Odśwież statystyki** pozwala je wczytać ponownie.
 
 ### 🔍 Filtry
 - Zaawansowane filtrowanie danych
@@ -89,9 +103,9 @@ Aplikacja desktopowa do zarządzania danymi związanymi z grami RPG (Tabletop Ro
 **Najłatwiejszy sposób - nie wymaga instalacji Python!**
 
 1. Przejdź do [Releases](https://github.com/ZuraffPL/sesyjka/releases/latest)
-2. Pobierz `Sesyjka-v0.4.57-Windows.zip`
-3. Rozpakuj archiwum
-4. Uruchom `Sesyjka-v0.4.57.exe`
+2. Pobierz [Sesyjka-v0.4.60.exe](https://github.com/ZuraffPL/sesyjka/releases/download/v0.4.60/Sesyjka-v0.4.60.exe) i [plik z sumą SHA256](https://github.com/ZuraffPL/sesyjka/releases/download/v0.4.60/Sesyjka-v0.4.60_SHA256.txt).
+3. Porównaj sumę kontrolną pobranego pliku z wartością podaną w wydaniu.
+4. Uruchom `Sesyjka-v0.4.60.exe`.
 
 #### ⚠️ Fałszywe alarmy antywirusowe
 
@@ -117,8 +131,8 @@ Aplikacja desktopowa do zarządzania danymi związanymi z grami RPG (Tabletop Ro
 3. **Weryfikuj autentyczność**:
    - Zawsze pobieraj z oficjalnego repozytorium GitHub
    - Link: https://github.com/ZuraffPL/sesyjka/releases/latest
-   - **SHA256 checksum** dla `Sesyjka-v0.4.57.exe` dostepny w opisie najnowszego release
-   - Weryfikacja w PowerShell: `Get-FileHash Sesyjka-v0.4.57.exe -Algorithm SHA256`
+   - Suma **SHA256** dla `Sesyjka-v0.4.60.exe` jest dostępna w opisie wydania i w pliku `Sesyjka-v0.4.60_SHA256.txt`.
+   - W PowerShell uruchom `Get-FileHash Sesyjka-v0.4.60.exe -Algorithm SHA256`.
 
 ### 🔧 Opcja 2: Instalacja ze źródeł
 
@@ -217,13 +231,20 @@ Aplikacja automatycznie tworzy i zarządza następującymi bazami SQLite:
 | GUI (baza) | `tkinter` / `ttk` | Natywny toolkit Pythona (wybrane widgety) |
 | Tabele | `CTkDataTable` (własny) | Tabele z ikonami, sortowaniem, hierarchią, tooltipami |
 | Kalendarz | `tkcalendar` | Graficzny picker dat w dialogach sesji |
-| Wykresy | `matplotlib` | Wykresy kołowe i słupkowe w module statystyk |
+| Wykresy | `matplotlib` | Wykresy kołowe, pierścieniowe, słupkowe i liniowe w statystykach |
 | Ikony/grafika | `Pillow (PIL)` | Tintowanie PNG ikon dla trybu jasnego i ciemnego |
 | Baza danych | `sqlite3` (stdlib) | 4 bazy: systemy, sesje, gracze, wydawcy |
 | Eksport Excel | `openpyxl` | Eksport wszystkich baz do pliku `.xlsx` (każda tabela = osobny arkusz) |
 | Budowanie EXE | `PyInstaller` | Budowanie samodzielnego pliku `.exe` dla Windows |
 
 ## 📝 Changelog
+
+### v0.4.60 (30.12.2026)
+- 📊 **Trzy karty do wyboru** — każda karta ma własną listę statystyk. Sesyjka zapamiętuje układ i wybrane okresy.
+- 🎲 **Pięć nowych statystyk** — sprawdź podział graczy i MG według płci, liczbę wspólnych sesji, wyniki miesięczne, ranking graczy oraz udział jednostrzałów i kampanii. Wybierz rok lub wszystkie lata.
+- 🏅 **Ranking TOP 10** — osoby z takim samym wynikiem zajmują wspólne miejsce (1, 2, 2, 3). Na podium widać ksywki wszystkich medalistów, a tabela wyróżnia pierwszych dziesięć miejsc.
+- 📅 **Powiększone tabele bez przewijania** — zobacz 12 miesięcy na jednej stronie. Strzałkami przejdziesz do kolejnego roku, dalszych miejsc rankingu lub następnych lat w zestawieniu ról.
+- 🎨 **Wykresy w dwóch motywach** — pierścień, wykres miesięczny, kości i medale uzupełniają dokładne liczby i procenty.
 
 ### v0.4.57 (31.10.2026)
 - 🔤 **Sortowanie zgodne z polskim alfabetem**: tabele Systemów, Sesji, Graczy i Wydawców, listy rozwijane (systemy, gracze, wydawcy, MG, podręczniki główne) oraz wartości filtrów sortują się teraz poprawnie z polskimi znakami (ą, ć, ę, ł, ń, ó, ś, ź, ż) dzięki wspólnej funkcji `pl_sort_key()` w `dialog_utils.py`

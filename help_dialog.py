@@ -84,7 +84,8 @@ _HELP_CONTENT: list[tuple[str, str]] = [
            "listę propozycji, a następnie kliknij lub wybierz z listy. "
            "Przycisk ➕ obok pola otwiera formularz dodawania nowego systemu RPG "
            "bez zamykania formularza sesji — lista systemów odświeża się automatycznie."),
-    ("li", "Typ sesji — np. Kampania, One-shot, Konwentowa."),
+    ("li", "Typ sesji — wybierz \u201eKampania\u201d lub \u201eJednostrzał\u201d. "
+           "Na tej podstawie Sesyjka porównuje oba typy w statystykach."),
     ("li", "Tryb gry — Online, Offline lub Na wydarzeniu. Przycisk przełączany w formularzu; "
            "pole widoczne w tabeli sesji jako osobna kolumna."),
     ("li", "Mistrz Gry — wybór gracza pełniącego funkcję MG. "
@@ -127,19 +128,42 @@ _HELP_CONTENT: list[tuple[str, str]] = [
     ("sep", ""),
 
     ("h1", "📊 Zakładka: Statystyki"),
-    ("p",  "Wykresy i zestawienia danych z całej bazy. Odświeżane automatycznie po "
-           "każdej operacji CRUD. Pobieranie danych dla każdej statystyki działa w wątku "
-           "tła, więc interfejs nie zawiesza się w trakcie ładowania."),
-    ("li", "Sesje RPG według roku — wykres kołowy z legendą i procentowym udziałem lat."),
-    ("li", "Główny użytkownik: MG vs Gracz — wykres kołowy z wyborem roku z listy."),
-    ("li", "Systemy RPG: Ilość sesji — wykres słupkowy poziomy z wyborem roku z listy."),
-    ("li", "Kliknięcie LPM na dowolnej karcie statystyki otwiera powiększone okno "
-           "szczegółów z pełnym wykresem, bez przycięć — okno można też maksymalizować "
-           "przyciskiem w pasku tytułu."),
-    ("li", "Karty statystyk są ułożone w siatce 3 kolumn i zawijają się automatycznie do "
-           "kolejnych wierszy, gdy w przyszłości przybędzie więcej statystyk."),
-    ("li", "Przewijanie kółkiem myszy działa w dowolnym miejscu zakładki, nie tylko po "
-           "najechaniu na pasek boczny."),
+    ("h2", "Jak porównać wyniki"),
+    ("p",  "Na górze każdej z trzech kart wybierz statystykę z listy. Aby porównać dwa "
+           "lata, wybierz tę samą statystykę na dwóch kartach i ustaw różne okresy. "
+           "Sesyjka zapamięta wybór na kartach po zamknięciu programu."),
+    ("li", "Domyślnie widzisz sesje według lat, porównanie ról MG i gracza oraz sesje "
+           "według systemu. Dwie ostatnie karty mają wybór roku."),
+    ("li", "W każdym z pięciu nowych zestawień wybierz rok lub \u201eWszystkie lata\u201d. "
+           "Zmiana okresu w powiększeniu dotyczy tylko otwartego okna."),
+    ("li", "Dane wczytują się w tle. Aby pobrać je ponownie, kliknij "
+           "\u201eOdśwież statystyki\u201d."),
+    ("h2", "Gracze i MG"),
+    ("p",  "Te trzy zestawienia uwzględniają graczy i MG ze wszystkich sesji w wybranym "
+           "okresie. Główny użytkownik jest pomijany. Jeśli go nie ustawisz, zobaczysz "
+           "wszystkich uczestników. Osoba w obu rolach liczy się w sesji tylko raz."),
+    ("li", "Gracze według płci — pierścień pokazuje liczbę różnych osób. Obok każdej "
+           "grupy znajdziesz liczbę osób i procent całości."),
+    ("li", "Liczba wspólnych sesji — kości pokazują, ile osób zagrało z Tobą tylko raz, "
+           "a ile więcej razy. Udziały odnoszą się do wszystkich osób z wybranego okresu."),
+    ("li", "Ranking graczy — przy każdej ksywce znajdziesz liczbę sesji oraz odsetek "
+           "wszystkich sesji z udziałem tej osoby. Udział w 3 z 12 sesji daje 25%."),
+    ("li", "Gracze z takim samym wynikiem dzielą miejsce (1, 2, 2, 3). Na podium "
+           "zobaczysz ich ksywki. Kolory w tabeli wyróżniają pierwsze 10 miejsc."),
+    ("h2", "Sesje"),
+    ("li", "Sesje w miesiącu — słupki pokazują liczbę sesji, a linia średnią liczbę "
+           "graczy zapisaną w sesjach, bez MG. Kreska oznacza miesiąc bez sesji."),
+    ("li", "Jednostrzały vs Kampanie — każda oznaczona sesja liczy się osobno. "
+           "Procenty odnoszą się do wszystkich sesji z okresu. Karta sygnalizuje "
+           "brak oznaczenia lub oba oznaczenia naraz. W tym drugim przypadku sesja "
+           "wchodzi do obu grup."),
+    ("h2", "Powiększenie i strony"),
+    ("li", "Kliknij \u201ePowiększ\u201d lub wykres. Okno możesz zmaksymalizować. "
+           "W powiększonych tabelach strony zmieniasz strzałkami bez przewijania."),
+    ("li", "W widoku miesięcznym mieści się cały rok. Dla wszystkich lat kolejne strony "
+           "pokazują lata chronologicznie. W zestawieniu ról na stronie widać do 10 lat."),
+    ("li", "Pierwsza strona rankingu pokazuje miejsca 1–10. Przy bardzo licznych remisach "
+           "dalsze ksywki znajdziesz na stronie z dopiskiem \u201e(cd.)\u201d."),
     ("sep", ""),
 
     ("h1", "🔧 Panel kontrolny (prawy górny róg)"),

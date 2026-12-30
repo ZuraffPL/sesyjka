@@ -10,7 +10,7 @@ import logging
 _log = logging.getLogger("about_dialog")
 
 
-def show_about_dialog(parent: Any, app_name: str = "Sesyjka", app_version: str = "0.4.57") -> None:
+def show_about_dialog(parent: Any, app_name: str = "Sesyjka", app_version: str = "0.4.60") -> None:
     """
     Wyświetla okno dialogowe "O programie" z informacjami o aplikacji.
 
@@ -111,7 +111,7 @@ TECHNOLOGIE:
 • Tabele: CTkDataTable (własny widget) — ikony, sortowanie (polski alfabet), hierarchia, tooltipy
 • Kalendarz: tkcalendar — graficzny picker dat w dialogach sesji
 • Ikony: Pillow (PIL) — tintowanie PNG dla trybu jasnego i ciemnego
-• Wykresy: matplotlib — wykresy kołowe i słupkowe w statystykach
+• Wykresy matplotlib — kołowe, pierścieniowe, słupkowe i liniowe
 • Baza danych: SQLite (4 oddzielne pliki .db)
 • Eksport Excel: openpyxl — eksport baz do .xlsx (każda tabela = osobny arkusz)
 • Budowanie EXE: PyInstaller
@@ -144,6 +144,7 @@ SYSTEMY RPG:
 
 SESJE RPG:
 • Zarządzanie sesjami z datami i uczestnikami
+• Oznaczenie sesji jako jednostrzału lub części kampanii na potrzeby statystyk
 • Tryb gry: Online, Offline lub Na wydarzeniu — widoczny jako kolumna w tabeli
 • Sesje GM-less — sesja bez Mistrza Gry (checkbox Gra GM-less, N/A w tabeli)
 • Wybór graczy i Mistrza Gry przez dedykowane okna
@@ -184,20 +185,19 @@ INTERFEJS UŻYTKOWNIKA:
 • Wirtualizacja wierszy w tabelach — płynne działanie nawet przy 500+ rekordach
 
 STATYSTYKI:
-• Układ 3-kolumnowy, automatycznie zawijany po 3 statystykach do kolejnych wierszy
-• Statystyka 1: Sesje RPG według roku - wykres kołowy z legendą nad wykresem
-• Statystyka 2: Główny użytkownik MG vs Gracz - wybór roku, wykres kołowy
-• Statystyka 3: Systemy RPG: Ilość sesji - wykres słupkowy poziomy z wyborem roku
-• Kliknięcie LPM na dowolnej karcie otwiera powiększone, maksymalizowalne okno
-  ze szczegółami — pełny wykres bez przycięć nawet przy dużej liczbie danych
-• Wszystkie 3 statystyki pobierają dane w wątku tła — bez blokowania interfejsu
-• Podział sesji po latach z procentami w statystyce MG vs Gracz
-• Profesjonalne wykresy matplotlib z adaptacją do trybu ciemnego
-• Kompaktowy układ z automatycznym scrollem
-• Sortowanie systemów według liczby sesji (malejąco)
-• 🔄 Przycisk odświeżania statystyk
-• Automatyczne odświeżanie po dodaniu/usunięciu rekordów
-• Przewijanie kółkiem myszy w dowolnym miejscu zakładki
+• Trzy niezależne karty z wyborem spośród ośmiu statystyk
+• Zapamiętywanie wybranych kart i okresów
+• Sesje według lat i systemów oraz porównanie ról MG i gracza
+• Pięć nowych zestawień dla wybranego roku lub wszystkich lat
+  – liczba osób i podział według płci
+  – sesje w każdym miesiącu i średnia liczba graczy na sesji
+  – jedna wspólna sesja lub więcej
+  – ranking graczy z udziałem procentowym i wyróżnieniem TOP 10
+  – jednostrzały i sesje kampanii w liczbach i procentach
+• Medale i ksywki na podium, wspólne miejsca przy remisach (1, 2, 2, 3)
+• Powiększone tabele bez przewijania, z całym rokiem na jednej stronie
+• Wykresy z motywami RPG w jasnym i ciemnym trybie
+• Pobieranie danych w tle, odświeżanie automatyczne i ręczne
 
 DODATKOWE FUNKCJE:
 • Zaawansowane filtrowanie we wszystkich zakładkach

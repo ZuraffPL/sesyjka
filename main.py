@@ -29,7 +29,7 @@ ctk.set_appearance_mode("light")  # Domyślnie tryb jasny
 ctk.set_default_color_theme("blue")  # Kolorystyka niebieska
 
 APP_NAME = "Sesyjka"
-APP_VERSION = "0.4.57"
+APP_VERSION = "0.4.60"
 START_WIDTH = 1800
 START_HEIGHT = 920
 
@@ -733,6 +733,7 @@ if __name__ == "__main__":
 
     # Wczytaj zapisane ustawienia filtrów i sortowania
     _saved = app_settings.load_settings()
+    statystyki.restore_cards(_saved.get("statistics_cards"))
     systemy_rpg.active_filters_systemy.update(_saved["filters"].get("systemy", {}))
     sesje_rpg.active_filters_sesje.update(_saved["filters"].get("sesje", {}))
     gracze.active_filters_gracze.update(_saved["filters"].get("gracze", {}))
@@ -801,6 +802,7 @@ if __name__ == "__main__":
     finally:
         # Zapisz ustawienia filtrów i sortowania przed zamknięciem
         _to_save = {
+            "statistics_cards": statystyki.active_cards,
             "dark_mode": app.dark_mode,
             "font_scale": font_scaling.get_font_scale_factor(),
             "all_expanded_systemy": systemy_rpg.all_expanded_systemy,

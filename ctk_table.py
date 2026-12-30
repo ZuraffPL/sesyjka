@@ -221,8 +221,8 @@ class CTkDataTable(tk.Frame):
         Szerokości kolumn danych w pikselach.
     data : list[list[Any]]
         Wiersze danych do wyświetlenia.
-    edit_callback : Callable[[int, list], None]
-        Wywoływana po kliknięciu ✎: (row_idx, row_data).
+    edit_callback : Callable[[int, list], None] | None
+        Wywoływana po kliknięciu ✎: (row_idx, row_data). None oznacza tylko odczyt.
     id_col : int
         Indeks kolumny ID – ✎ pojawia się zaraz po niej. Domyślnie 0.
     row_color_fn : Callable[[int, list], tuple | str | None] | None
@@ -244,6 +244,8 @@ class CTkDataTable(tk.Frame):
         Wywoływana (row_idx, row_data, event) przy prawym kliku.
     show_row_numbers : bool
         Jeśli True, wyświetla kolumnę "Lp." przed pierwszą kolumną danych.
+    scrollable : bool
+        False dopasowuje wysokość do wierszy strony raportu i wyłącza przewijanie.
     col_order : list[int] | None
         Opcjonalna permutacja kolumn do wyświetlenia. Jeśli podana, kolumny są
         renderowane w kolejności col_order[0], col_order[1], … (wartości to
@@ -260,7 +262,7 @@ class CTkDataTable(tk.Frame):
         headers: List[str],
         col_widths: List[int],
         data: List[List[Any]],
-        edit_callback: Callable[[int, List[Any]], None],
+        edit_callback: Optional[Callable[[int, List[Any]], None]],
         id_col: int = 0,
         row_color_fn: Optional[Callable[[int, List[Any]], Any]] = None,
         link_cols: Optional[List[int]] = None,
@@ -274,6 +276,7 @@ class CTkDataTable(tk.Frame):
         resize_callback: Optional[Callable[[List[int]], None]] = None,
         col_order: Optional[List[int]] = None,
         show_edit_button: bool = True,
+        scrollable: bool = True,
         **kw: Any,
     ) -> None:
         t = _D if dark_mode else _L
@@ -291,7 +294,8 @@ class CTkDataTable(tk.Frame):
         self._cell_cb = cell_click_callback
         self._rc_cb = right_click_callback
         self._show_row_num = show_row_numbers
-        self._show_edit_btn = show_edit_button
+        self._scrollable = scrollable
+        self._show_edit_btn = show_edit_button and edit_callback is not None
         self._hidden_cols: Set[int] = set(hidden_cols or [])
         self._col_order: List[int] = list(col_order) if col_order is not None else list(range(len(headers)))
         self._theme = t
@@ -335,6 +339,7 @@ class CTkDataTable(tk.Frame):
         hdr_canvas = tk.Canvas(self, bg=t["hdr_bg"], height=_HDR_H, highlightthickness=0)
         hdr_canvas.pack(fill=tk.X, side=tk.TOP)
         self._hdr_canvas = hdr_canvas
+        hdr_canvas.bind("<Configure>", lambda _e: self._update_header_layout())
         hf = tk.Frame(hdr_canvas, bg=t["hdr_bg"])
         hdr_canvas.create_window((0, 0), window=hf, anchor="nw", height=_HDR_H, tags="hdr_win")
         hf.pack_propagate(False)
@@ -378,7 +383,7 @@ class CTkDataTable(tk.Frame):
                 bg=t["hdr_bg"],
                 fg=t["hdr_fg"],
                 font=("Segoe UI", scale_font_size(10), "bold"),
-                anchor="w",
+                anchor="center" if not self._scrollable and i in self._center_cols else "w",
                 padx=4,
                 relief="flat",
             )
@@ -393,6 +398,9 @@ class CTkDataTable(tk.Frame):
                 lbl.config(cursor="hand2")
 
             x += w
+
+            if not self._scrollable:
+                continue
 
             # Uchwyt do zmiany szerokości kolumny (przezroczysty, zmienia kursor)
             ci2 = i
@@ -451,7 +459,7 @@ class CTkDataTable(tk.Frame):
 
     # ── canvas z poziomym i pionowym scrollem ─────────────────────────────
     def _build_data_area(self) -> None:
-        """Tworzy canvas danych z poziomym i pionowym scrollbarem (ttk)."""
+        """Tworzy obszar danych z opcjonalnymi paskami przewijania."""
         t = self._theme
         container = tk.Frame(self, bg=t["bg"])
         container.pack(fill=tk.BOTH, expand=True)
@@ -460,6 +468,10 @@ class CTkDataTable(tk.Frame):
 
         self._data_canvas = tk.Canvas(container, bg=t["bg"], highlightthickness=0)
         self._data_canvas.grid(row=0, column=0, sticky="nsew")
+        self._data_canvas.bind("<Configure>", self._on_canvas_configure)
+        if not self._scrollable:
+            self._data_canvas.configure(width=self._get_content_width())
+            return
 
         yscroll = _ttk.Scrollbar(container, orient="vertical", command=self._yview)
         yscroll.grid(row=0, column=1, sticky="ns")
@@ -471,8 +483,6 @@ class CTkDataTable(tk.Frame):
             yscrollcommand=yscroll.set,
             xscrollcommand=xscroll.set,
         )
-
-        self._data_canvas.bind("<Configure>", self._on_canvas_configure)
 
         # Kółko myszy: bind_all aktywny gdy mysz w obszarze danych
         self.bind("<Enter>", lambda _e: self._data_canvas.bind_all(  # type: ignore[union-attr]
@@ -508,6 +518,8 @@ class CTkDataTable(tk.Frame):
         total_w = self._get_content_width()
         cw = self._data_canvas.winfo_width() or 1
         total_h = max(len(self._data) * _ROW_H, 1)
+        if not self._scrollable:
+            self._data_canvas.configure(height=total_h)
         self._data_canvas.configure(scrollregion=(0, 0, max(total_w, cw), total_h))
 
     def _on_canvas_configure(self, event: Any) -> None:
@@ -618,6 +630,8 @@ class CTkDataTable(tk.Frame):
 
     def _fire_edit_cb(self, ri: int, rd: List[Any]) -> None:
         """Wywołuje callback edycji tylko poza trybem gościa."""
+        if self._edit_cb is None:
+            return
         try:
             from database_manager import is_guest_mode
             if is_guest_mode():
@@ -1050,6 +1064,11 @@ class CTkDataTable(tk.Frame):
             )
 
     # ── publiczne API ──────────────────────────────────────────────────────
+    @staticmethod
+    def rows_that_fit(height: int) -> int:
+        """Zwraca liczbę pełnych wierszy mieszczących się pod nagłówkiem bez przewijania."""
+        return max(0, (height - _HDR_H) // _ROW_H)
+
     def set_data(self, data: List[List[Any]]) -> None:
         """Odświeża dane tabeli i przelicza widoczny fragment (wirtualizacja)."""
         self._data = list(data)

@@ -62,6 +62,32 @@ def show_version_history_dialog(parent: Any, app_name: str = "Sesyjka") -> None:
     # Historia wersji
     version_history = [  # type: ignore
         {
+            "version": "0.4.62",
+            "date": "30.12.2026",
+            "changes": [
+                "📊 STATYSTYKI:°",
+                "",
+                "✅ WSZYSTKIE LATA:",
+                "  • Porównaj role MG i gracza dla roku lub całego okresu.",
+                "  • Sprawdź liczbę sesji w każdym systemie RPG ze wszystkich lat.",
+                "",
+                "🎲 PRZYGODY I KAMPANIE:°",
+                "",
+                "✅ DZIEWIĄTA STATYSTYKA:",
+                "  • Wybierz rok lub \u201eWszystkie lata\u201d i porównaj systemy RPG.",
+                "  • Każdy tytuł liczy się raz w danym systemie, typie i okresie.",
+                "  • Liczba w nawiasie na słupku podaje liczbę sesji danego typu.",
+                "  • Fioletowe 1 (4) oznacza jedną kampanię rozgrywaną na czterech sesjach.",
+                "  • Sesje bez tytułu znajdziesz w osobnej kolumnie.",
+                "",
+                "✅ SORTOWANIE I TABELA:",
+                "  • Sortuj systemy według liczby sesji lub sumy jednostrzałów i kampanii.",
+                "  • Karta zapamiętuje wybór. Wykres i tabela mają tę samą kolejność.",
+                "  • Kolory tabeli odpowiadają wykresowi w jasnym i ciemnym motywie.",
+                "  • W powiększeniu zobaczysz do 10 systemów na stronie bez przewijania.",
+            ],
+        },
+        {
             "version": "0.4.60",
             "date": "30.12.2026",
             "changes": [

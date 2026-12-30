@@ -21,7 +21,7 @@ import customtkinter as ctk  # type: ignore
 import logging as _logging
 import time as _time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple
 
 _log = _logging.getLogger(__name__)
 
@@ -133,6 +133,15 @@ def _get_edit_photo(dark: bool = False) -> Optional[Any]:
 
 
 # ─── palety kolorów ────────────────────────────────────────────────────────
+class ColumnColors(NamedTuple):
+    """Kolory nagłówka, tekstu i dwóch naprzemiennych teł niepustych wartości."""
+
+    header: str
+    foreground: str
+    background: str
+    alternate: str
+
+
 _L: dict[str, str] = {
     "bg": "#ffffff",
     "alt": "#f5f5f5",
@@ -246,6 +255,8 @@ class CTkDataTable(tk.Frame):
         Jeśli True, wyświetla kolumnę "Lp." przed pierwszą kolumną danych.
     scrollable : bool
         False dopasowuje wysokość do wierszy strony raportu i wyłącza przewijanie.
+    column_colors : dict[int, ColumnColors] | None
+        Palety dla wybranych kolumn. Puste komórki i zera zachowują neutralne tło.
     col_order : list[int] | None
         Opcjonalna permutacja kolumn do wyświetlenia. Jeśli podana, kolumny są
         renderowane w kolejności col_order[0], col_order[1], … (wartości to
@@ -277,6 +288,7 @@ class CTkDataTable(tk.Frame):
         col_order: Optional[List[int]] = None,
         show_edit_button: bool = True,
         scrollable: bool = True,
+        column_colors: Optional[Dict[int, ColumnColors]] = None,
         **kw: Any,
     ) -> None:
         t = _D if dark_mode else _L
@@ -295,6 +307,7 @@ class CTkDataTable(tk.Frame):
         self._rc_cb = right_click_callback
         self._show_row_num = show_row_numbers
         self._scrollable = scrollable
+        self._column_colors = column_colors or {}
         self._show_edit_btn = show_edit_button and edit_callback is not None
         self._hidden_cols: Set[int] = set(hidden_cols or [])
         self._col_order: List[int] = list(col_order) if col_order is not None else list(range(len(headers)))
@@ -377,13 +390,16 @@ class CTkDataTable(tk.Frame):
                     self._header_edit_label = edit_lbl
                     x += _EDIT_W
                 continue
+            palette = self._column_colors.get(i)
+            header_bg = palette.header if palette else t["hdr_bg"]
+            centered = (palette is not None or not self._scrollable) and i in self._center_cols
             lbl = tk.Label(
                 hf,
                 text=h,
-                bg=t["hdr_bg"],
-                fg=t["hdr_fg"],
+                bg=header_bg,
+                fg="white" if palette else t["hdr_fg"],
                 font=("Segoe UI", scale_font_size(10), "bold"),
-                anchor="center" if not self._scrollable and i in self._center_cols else "w",
+                anchor="center" if centered else "w",
                 padx=4,
                 relief="flat",
             )
@@ -394,7 +410,7 @@ class CTkDataTable(tk.Frame):
                 ci = i  # oryginalny indeks kolumny przekazywany do callbacku
                 lbl.bind("<Button-1>", lambda _e, c=ci: self._sort_cb(c))  # type: ignore
                 lbl.bind("<Enter>", lambda _e, lb=lbl: lb.configure(bg=t["hdr_hover"]))
-                lbl.bind("<Leave>", lambda _e, lb=lbl: lb.configure(bg=t["hdr_bg"]))
+                lbl.bind("<Leave>", lambda _e, lb=lbl, bg=header_bg: lb.configure(bg=bg))
                 lbl.config(cursor="hand2")
 
             x += w
@@ -404,7 +420,7 @@ class CTkDataTable(tk.Frame):
 
             # Uchwyt do zmiany szerokości kolumny (przezroczysty, zmienia kursor)
             ci2 = i
-            handle = tk.Label(hf, text="", bg=t["hdr_bg"], cursor="sb_h_double_arrow")
+            handle = tk.Label(hf, text="", bg=header_bg, cursor="sb_h_double_arrow")
             handle.place(x=x - 3, y=0, width=6, height=_HDR_H)
             handle.lift()
             handle.bind("<ButtonPress-1>", lambda _e, c=ci2: self._on_resize_press(_e, c))
@@ -834,11 +850,11 @@ class CTkDataTable(tk.Frame):
         def_bg, fg_ov = self._resolve_colors(i, row)
 
         # ── hover / selekcja ───────────────────────────────────────────
-        def _repaint(f: tk.Frame, color: str) -> None:
+        def _repaint(f: tk.Frame, color: str, restore: bool = False) -> None:
             f.configure(bg=color)
             for ch in f.winfo_children():
                 if isinstance(ch, tk.Label):
-                    ch.configure(bg=color)
+                    ch.configure(bg=getattr(ch, "_cell_bg", color) if restore else color)
 
         def _on_enter(_e: Any, f: tk.Frame = rf, idx: int = i) -> None:
             if self._selected_idx != idx:
@@ -846,7 +862,7 @@ class CTkDataTable(tk.Frame):
 
         def _on_leave(_e: Any, f: tk.Frame = rf, orig: str = def_bg, idx: int = i) -> None:
             if self._selected_idx != idx:
-                _repaint(f, orig)
+                _repaint(f, orig, restore=True)
 
         def _on_click(
             _e: Any,
@@ -866,7 +882,7 @@ class CTkDataTable(tk.Frame):
                 old_f = self._active_frames.get(old_idx)
                 if old_f is not None and old_idx < len(self._data):
                     old_bg, _ = self._resolve_colors(old_idx, self._data[old_idx])
-                    _repaint(old_f, old_bg)
+                    _repaint(old_f, old_bg, restore=True)
             _repaint(f, t["sel"])
 
         rf.bind("<Enter>", _on_enter)
@@ -968,15 +984,25 @@ class CTkDataTable(tk.Frame):
             else:
                 fg = t["row_fg"]
 
+            palette = self._column_colors.get(j)
+            if palette and not val:
+                palette = None
+            cell_bg = def_bg
+            cell_font = ("Segoe UI", scale_font_size(10))
+            if palette:
+                cell_bg = palette.alternate if i % 2 else palette.background
+                fg = palette.foreground
             lbl = tk.Label(
                 rf,
                 text=text,
-                bg=def_bg,
+                bg=def_bg if i == self._selected_idx else cell_bg,
                 fg=fg,
-                font=("Segoe UI", scale_font_size(10)),
+                font=(*cell_font, "bold") if palette and j in self._center_cols else cell_font,
                 anchor=anchor,
                 padx=padx,
             )
+            if palette:
+                lbl._cell_bg = cell_bg  # type: ignore[attr-defined]
             cell_labels.append(lbl)
             col_label_map[j] = lbl
             lbl.place(x=x, y=0, width=w, height=_ROW_H)

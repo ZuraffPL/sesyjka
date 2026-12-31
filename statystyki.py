@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from math import cos, pi, sin
 from tkinter import ttk  # type: ignore
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Literal, Optional, Set
 
 import matplotlib
 
@@ -48,10 +48,38 @@ _CARD_NAMES = {
     "ranking": "Ranking graczy",
     "session_types": "Jednostrzały vs Kampanie",
     "titles": "Przygody i kampanie",
+    "campaigns": "Najdłuższe kampanie",
 }
 _DEFAULT_CARDS = ("years", "roles", "systems")
 _TITLE_SORTS = {"sessions": "Liczba sesji", "adventures": "Liczba przygód"}
-_FIXED_REPORTS = ("months", "ranking", "roles", "session_types", "titles")
+_COMPARISON_METRICS = {
+    "years": {"sessions": "Liczba sesji", "share": "Udział w całości"},
+    "roles": {"sessions": "Liczba sesji", "share": "Udział w rolach"},
+    "systems": {"sessions": "Liczba sesji", "share": "Udział w sesjach"},
+    "gender": {"people": "Liczba osób", "share": "Udział wśród osób"},
+    "months": {"sessions": "Liczba sesji", "average": "Średnia graczy na sesję"},
+    "frequency": {"people": "Liczba osób", "share": "Udział wśród osób"},
+    "ranking": {
+        "sessions": "Liczba sesji", "place": "Miejsce w rankingu", "share": "Udział w sesjach",
+    },
+    "session_types": {"sessions": "Liczba sesji", "share": "Udział w sesjach"},
+    "titles": {
+        "adventures": "Różne przygody łącznie",
+        "one_shots": "Różne jednostrzały",
+        "campaigns": "Różne kampanie",
+        "sessions": "Wszystkie sesje",
+        "one_shot_sessions": "Sesje jednostrzałowe",
+        "campaign_sessions": "Sesje kampanii",
+        "untitled": "Sesje bez tytułu",
+    },
+    "campaigns": {"sessions": "Liczba sesji", "place": "Miejsce w rankingu"},
+}
+_COMPARISON_HEADERS = {
+    "years": "Wynik", "roles": "Rola", "systems": "System", "gender": "Płeć",
+    "months": "Miesiąc", "frequency": "Sesje", "ranking": "Gracz",
+    "session_types": "Typ sesji", "titles": "System", "campaigns": "Kampania · system",
+}
+_FIXED_REPORTS = ("months", "ranking", "roles", "session_types", "titles", "campaigns")
 _REPORT_COLORS = {
     "gender": ("#5837A2", "#7853CB"),
     "months": ("#07596B", "#0B8787"),
@@ -59,6 +87,7 @@ _REPORT_COLORS = {
     "ranking": ("#63346B", "#A34A70"),
     "session_types": ("#38417E", "#6260BB"),
     "titles": ("#374478", "#5665AA"),
+    "campaigns": ("#255455", "#307C79"),
 }
 _CATEGORY_COLORS = {
     "Kobieta": "#E56186",
@@ -83,6 +112,11 @@ def restore_cards(saved: object) -> None:
         }
         if card.get("title_sort") == "adventures":
             active_cards[index]["title_sort"] = "adventures"
+        if card.get("view") == "compare":
+            active_cards[index]["view"] = "compare"
+        for option in ("base_year", "target_year", "metric"):
+            if isinstance(card.get(option), str):
+                active_cards[index][option] = card[option]
 
 
 @dataclass
@@ -109,6 +143,8 @@ class _PlayerReport:
     unmarked: int
     double_marked: int
     has_main_user: bool
+    roles: dict[str, int]
+    people: dict[int, tuple[str, int]]
 
 
 def _session_month(value: str) -> tuple[str, int]:
@@ -122,15 +158,26 @@ def _session_month(value: str) -> tuple[str, int]:
 
 
 @dataclass
+class _Campaign:
+    """Jedna kampania w konkretnym systemie i okresie."""
+
+    title: str
+    system: str
+    sessions: int = 0
+    place: int = 0
+
+
+@dataclass
 class _SystemTitles:
     """Różne tytuły w jednym systemie i okresie, niezależnie od liczby spotkań."""
 
     name: str
+    system_id: int
     sessions: int = 0
     one_shot_sessions: int = 0
     campaign_sessions: int = 0
     one_shots: set[str] = field(default_factory=set)
-    campaigns: set[str] = field(default_factory=set)
+    campaigns: dict[str, _Campaign] = field(default_factory=dict)
     untitled: int = 0
 
     @property
@@ -139,9 +186,34 @@ class _SystemTitles:
         return len(self.one_shots) + len(self.campaigns)
 
 
+@dataclass
+class _TitleReport:
+    """Dwa zestawienia z tego samego odczytu sesji za wybrany okres."""
+
+    systems: list[_SystemTitles]
+    ranking: list[_Campaign]
+    ranked_sessions: int
+    missing_titles: int
+
+
+def _rank_campaigns(systems: list[_SystemTitles]) -> list[_Campaign]:
+    """Porządkuje kampanie według liczby sesji i nadaje wspólne miejsca przy remisach."""
+    ranking = sorted(
+        (c for system in systems for c in system.campaigns.values()),
+        key=lambda c: (-c.sessions, pl_sort_key(c.title), pl_sort_key(c.system)),
+    )
+    place = previous = 0
+    for campaign in ranking:
+        if campaign.sessions != previous:
+            place += 1
+            previous = campaign.sessions
+        campaign.place = place
+    return ranking
+
+
 def _build_title_reports(
     systems: dict[int, str], sessions: Iterable[sqlite3.Row],
-) -> dict[str, list[_SystemTitles]]:
+) -> dict[str, _TitleReport]:
     """Zlicza tytuły osobno dla każdego roku oraz w całej bazie, bez sumowania lat."""
     by_period: dict[str, dict[int, _SystemTitles]] = defaultdict(dict)
     name_counts = Counter(systems.values())
@@ -152,7 +224,8 @@ def _build_title_reports(
         one_shot = session["jednostrzal"] == 1
         campaign = session["kampania"] == 1
         adventure = " ".join((session["tytul_przygody"] or "").split()).casefold()
-        series = " ".join((session["tytul_kampanii"] or "").split()).casefold()
+        title = " ".join((session["tytul_kampanii"] or "").split())
+        series = title.casefold()
         for period in (_ALL_YEARS, year):
             if not period:
                 continue
@@ -161,7 +234,7 @@ def _build_title_reports(
                 name = systems.get(sid, f"System ID {sid}")
                 if name_counts[name] > 1:
                     name = f"{name} (ID {sid})"
-                results[sid] = _SystemTitles(name)
+                results[sid] = _SystemTitles(name, sid)
             system = results[sid]
             system.sessions += 1
             system.one_shot_sessions += int(one_shot)
@@ -169,21 +242,29 @@ def _build_title_reports(
             if one_shot and adventure:
                 system.one_shots.add(adventure)
             if campaign and series:
-                system.campaigns.add(series)
+                if series not in system.campaigns:
+                    system.campaigns[series] = _Campaign(title, system.name)
+                system.campaigns[series].sessions += 1
             if (one_shot and not adventure) or (campaign and not series):
                 system.untitled += 1
 
     years = sorted((p for p in by_period if p != _ALL_YEARS), reverse=True)
-    return {
-        period: sorted(
+    reports: dict[str, _TitleReport] = {}
+    for period in [*years, _ALL_YEARS]:
+        ordered = sorted(
             by_period[period].values(), key=lambda s: (-s.sessions, pl_sort_key(s.name)),
         )
-        for period in [*years, _ALL_YEARS]
-    }
+        ranking = _rank_campaigns(ordered)
+        ranked = sum(c.sessions for c in ranking)
+        reports[period] = _TitleReport(
+            systems=ordered, ranking=ranking, ranked_sessions=ranked,
+            missing_titles=sum(s.campaign_sessions for s in ordered) - ranked,
+        )
+    return reports
 
 
-def _load_title_reports() -> dict[str, list[_SystemTitles]]:
-    """Odczytuje systemy i tytuły w tle wyłącznie po wybraniu tej statystyki."""
+def _load_title_reports() -> dict[str, _TitleReport]:
+    """Odczytuje dane w tle po wybraniu zestawienia tytułów lub rankingu kampanii."""
     with closing(sqlite3.connect(get_db_path("systemy_rpg.db"))) as conn, conn:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
@@ -209,13 +290,16 @@ def _build_player_reports(
     """Liczy wyniki dla lat i całej bazy po ID, bez sumowania unikalnych osób z lat."""
     appearances: dict[str, Counter[int]] = defaultdict(Counter)
     types: dict[str, Counter[tuple[bool, bool]]] = defaultdict(Counter)
+    roles: dict[str, Counter[str]] = defaultdict(Counter)
+    main_id = min(main_users, default=None)
     sessions_by_month: Counter[tuple[str, int]] = Counter()
     players_by_month: Counter[tuple[str, int]] = Counter()
     for session in sessions:
         month = _session_month(session["data_sesji"] or "")
         sessions_by_month[month] += 1
         players_by_month[month] += session["liczba_graczy"]
-        people = participants.get(session["id"], set()) - main_users
+        players_in_session = participants.get(session["id"], set())
+        people = players_in_session - main_users
         gm = session["mg_id"]
         if gm is not None and gm not in main_users:
             people.add(gm)
@@ -224,6 +308,9 @@ def _build_player_reports(
             if period:
                 appearances[period].update(people)
                 types[period][flags] += 1
+                if main_id is not None:
+                    roles[period]["Mistrz Gry"] += int(gm == main_id)
+                    roles[period]["Gracz"] += int(main_id in players_in_session)
 
     years = sorted({year for year, _ in sessions_by_month if year}, reverse=True)
     reports: dict[str, _PlayerReport] = {}
@@ -249,8 +336,10 @@ def _build_player_reports(
         counts = appearances[period]
         genders: Counter[str] = Counter()
         by_score: dict[int, list[str]] = defaultdict(list)
+        people_by_id: dict[int, tuple[str, int]] = {}
         for pid, played in counts.items():
             nick, gender = players.get(pid, (f"Gracz ID {pid}", "Brak danych"))
+            people_by_id[pid] = (nick, played)
             genders[gender] += 1
             by_score[played].append(nick)
         ranking = [
@@ -277,6 +366,8 @@ def _build_player_reports(
             unmarked=marked[False, False],
             double_marked=both,
             has_main_user=bool(main_users),
+            roles=dict(roles[period]),
+            people=people_by_id,
         )
     return reports
 
@@ -310,8 +401,204 @@ def _decimal(value: float, precision: int = 1) -> str:
     return f"{value:.{precision}f}".replace(".", ",")
 
 
+@dataclass(frozen=True)
+class _ComparisonRow:
+    """Wartości w obu latach. Brak średniej lub miejsca różni się od zera."""
+
+    name: str
+    base: float | None
+    target: float | None
+
+
+def _share(count: int, total: int) -> float | None:
+    """Zwraca udział procentowy tylko dla niepustej grupy."""
+    return 100 * count / total if total else None
+
+
+def _compare_players(
+    key: str, metric: str, base: _PlayerReport, target: _PlayerReport, all_sessions: int,
+) -> list[_ComparisonRow]:
+    """Zestawia te same miesiące, grupy lub osoby z dwóch lat, łącząc graczy po ID."""
+    if key == "years":
+        if metric == "share":
+            return [_ComparisonRow(
+                "Sesje", _share(base.sessions, all_sessions),
+                _share(target.sessions, all_sessions),
+            )]
+        return [_ComparisonRow("Sesje", base.sessions, target.sessions)]
+    if key == "months":
+        return [
+            _ComparisonRow(a[0], a[2], b[2]) if metric == "average"
+            else _ComparisonRow(a[0], a[1], b[1])
+            for a, b in zip(base.months, target.months)
+        ]
+    if key == "ranking":
+        names = {pid: nick for pid, (nick, _) in (base.people | target.people).items()}
+        duplicates = Counter(names.values())
+
+        def _values(report: _PlayerReport) -> dict[int, float]:
+            """Odwzorowuje miejsce z uwzględnieniem remisów lub wynik każdego gracza."""
+            ranks = {rank.played: rank for rank in report.ranking}
+            values: dict[int, float] = {}
+            for pid, (_, count) in report.people.items():
+                rank = ranks[count]
+                values[pid] = {"place": rank.place, "share": rank.share, "sessions": count}[metric]
+            return values
+
+        first, second = _values(base), _values(target)
+        missing = None if metric == "place" else 0
+        return [
+            _ComparisonRow(
+                f"{nick} (ID {pid})" if duplicates[nick] > 1 else nick,
+                first.get(pid, missing), second.get(pid, missing),
+            )
+            for pid, nick in names.items()
+        ]
+
+    if key == "roles":
+        first_counts, second_counts = base.roles, target.roles
+    elif key == "gender":
+        first_counts, second_counts = base.genders, target.genders
+    elif key == "frequency":
+        first_counts, second_counts = base.frequency, target.frequency
+    else:
+        first_counts, second_counts = base.session_types.copy(), target.session_types.copy()
+        if base.unmarked or target.unmarked:
+            first_counts["Bez oznaczenia"] = base.unmarked
+            second_counts["Bez oznaczenia"] = target.unmarked
+        if base.double_marked or target.double_marked:
+            first_counts["Oba oznaczenia"] = base.double_marked
+            second_counts["Oba oznaczenia"] = target.double_marked
+
+    # Sesja z oboma oznaczeniami wchodzi do obu typów, ale tylko raz do mianownika.
+    total_a = base.sessions if key == "session_types" else sum(first_counts.values())
+    total_b = target.sessions if key == "session_types" else sum(second_counts.values())
+    rows: list[_ComparisonRow] = []
+    for name in first_counts | second_counts:
+        a, b = first_counts.get(name, 0), second_counts.get(name, 0)
+        if key == "frequency" and name == "Więcej niż 1 sesja":
+            name = "2 sesje i więcej"
+        if metric == "share":
+            rows.append(_ComparisonRow(name, _share(a, total_a), _share(b, total_b)))
+        else:
+            rows.append(_ComparisonRow(name, a, b))
+    return rows
+
+
+def _compare_titles(
+    key: str, metric: str, base: _TitleReport, target: _TitleReport,
+) -> list[_ComparisonRow]:
+    """Łączy systemy po ID, a kampanie po ID systemu i znormalizowanym tytule."""
+    if key == "campaigns":
+        def _campaigns(report: _TitleReport) -> dict[tuple[int, str], _Campaign]:
+            """Zachowuje osobne kampanie o tym samym tytule w różnych systemach."""
+            return {
+                (s.system_id, title): campaign
+                for s in report.systems for title, campaign in s.campaigns.items()
+            }
+
+        def _result(campaign: _Campaign | None) -> int | None:
+            """Nie przypisuje miejsca kampanii nieobecnej w danym roku."""
+            if metric == "place":
+                return campaign.place if campaign else None
+            return campaign.sessions if campaign else 0
+
+        first, second = _campaigns(base), _campaigns(target)
+        return [
+            _ComparisonRow(
+                f"{c.title} · {c.system}", _result(first.get(pair)), _result(second.get(pair)),
+            )
+            for pair, c in (first | second).items()
+        ]
+
+    def _value(system: _SystemTitles | None, total: int) -> float | None:
+        """Rozróżnia liczbę tytułów, liczbę sesji i udział systemu we wszystkich sesjach."""
+        if metric == "share":
+            return _share(system.sessions if system else 0, total)
+        if system is None:
+            return 0
+        return {
+            "sessions": system.sessions,
+            "one_shot_sessions": system.one_shot_sessions,
+            "campaign_sessions": system.campaign_sessions,
+            "one_shots": len(system.one_shots),
+            "campaigns": len(system.campaigns),
+            "adventures": system.adventures,
+            "untitled": system.untitled,
+        }[metric]
+
+    left = {s.system_id: s for s in base.systems}
+    right = {s.system_id: s for s in target.systems}
+    total_a = sum(s.sessions for s in base.systems)
+    total_b = sum(s.sessions for s in target.systems)
+    return [
+        _ComparisonRow(s.name, _value(left.get(sid), total_a), _value(right.get(sid), total_b))
+        for sid, s in (left | right).items()
+    ]
+
+
+def _compare_years(
+    key: str, metric: str, base: _PlayerReport | _TitleReport,
+    target: _PlayerReport | _TitleReport, all_sessions: int,
+) -> list[_ComparisonRow]:
+    """Zachowuje kolejność miesięcy i kategorii, pozostałe wyniki porządkuje według celu."""
+    if isinstance(base, _TitleReport) and isinstance(target, _TitleReport):
+        rows = _compare_titles(key, metric, base, target)
+    elif isinstance(base, _PlayerReport) and isinstance(target, _PlayerReport):
+        rows = _compare_players(key, metric, base, target, all_sessions)
+    else:
+        raise ValueError("Wybrano różne rodzaje raportu.")
+    if key in ("ranking", "campaigns", "systems", "titles", "gender"):
+        def _order(value: float | None) -> float:
+            """Najlepszy wynik najpierw, brak miejsca na końcu."""
+            if value is None:
+                return float("inf")
+            return value if metric == "place" else -value
+
+        rows.sort(key=lambda r: (_order(r.target), _order(r.base), pl_sort_key(r.name)))
+    if key in ("gender", "frequency") and metric == "people" and rows:
+        rows.append(_ComparisonRow(
+            "Razem", sum(r.base or 0 for r in rows), sum(r.target or 0 for r in rows),
+        ))
+    return rows
+
+
+def _comparison_cells(row: _ComparisonRow, metric: str) -> list[str]:
+    """Formatuje różnicę, zmianę względną, punkty procentowe lub zmianę miejsca."""
+    a, b = row.base, row.target
+    digits = 2 if metric == "average" else 1 if metric == "share" else 0
+
+    def _format(value: float | None) -> str:
+        """Pokazuje brak pomiaru jako kreskę."""
+        if value is None:
+            return "—"
+        return _decimal(value, digits) + ("%" if metric == "share" else "")
+
+    def _signed(value: float, precision: int) -> str:
+        """Dodaje znak wzrostu i usuwa ujemne zero po zaokrągleniu."""
+        rounded = round(value, precision) or 0
+        return ("+" if rounded > 0 else "") + _decimal(rounded, precision)
+
+    cells = [row.name, _format(a), _format(b)]
+    if metric == "place":
+        if a is None:
+            change = "Wejście"
+        elif b is None:
+            change = "Poza"
+        else:
+            change = f"↑ {a - b:.0f}" if a > b else f"↓ {b - a:.0f}" if a < b else "0"
+        return [*cells, change]
+    if a is None or b is None:
+        return [*cells, "—"] if metric == "share" else [*cells, "—", "—"]
+    difference = _signed(b - a, digits)
+    if metric == "share":
+        return [*cells, difference + " p.p."]
+    relative = _signed(100 * (b - a) / a, 1) + "%" if a else "—"
+    return [*cells, difference, relative]
+
+
 def _report_banner(
-    parent: tk.Frame, key: str, report: _PlayerReport | list[_SystemTitles], expanded: bool,
+    parent: tk.Frame, key: str, report: _PlayerReport | _TitleReport, expanded: bool,
 ) -> None:
     """Rysuje podsumowanie i dwudziestościan w kolorze raportu."""
     base, accent = _REPORT_COLORS[key]
@@ -322,11 +609,14 @@ def _report_banner(
     height = number.metrics("linespace") + caption.metrics("linespace") + 18
     banner = tk.Canvas(parent, width=1, height=height, bg=base, highlightthickness=0)
     banner.pack(fill=tk.X, padx=16, pady=(0, 7))
-    if isinstance(report, list):
-        metrics = (
-            ("Jednostrzały", sum(len(s.one_shots) for s in report)),
-            ("Kampanie", sum(len(s.campaigns) for s in report)),
-        )
+    if isinstance(report, _TitleReport):
+        if key == "campaigns":
+            metrics = (("Kampanie", len(report.ranking)), ("Sesje", report.ranked_sessions))
+        else:
+            metrics = (
+                ("Jednostrzały", sum(len(s.one_shots) for s in report.systems)),
+                ("Kampanie", sum(len(s.campaigns) for s in report.systems)),
+            )
     elif key == "months":
         average = _decimal(report.average, 2) if report.sessions else "—"
         metrics = (("Sesje", report.sessions), ("Śr. graczy", average))
@@ -853,6 +1143,18 @@ def _rank_page_labels(pages: list[_TableRows]) -> list[str]:
     return labels
 
 
+def _rank_color(place: int, dark_mode: bool) -> str | None:
+    """Wyróżnia medale i miejsca 4–10 w rankingach graczy oraz kampanii."""
+    medals = (
+        ("#574422", "#394659", "#56382C") if dark_mode
+        else ("#FFF0C6", "#E1E9F6", "#FFE2D1")
+    )
+    top_ten = ("#382C46", "#41324F") if dark_mode else ("#F3EDFD", "#EDE4FA")
+    if place <= 3:
+        return medals[place - 1]
+    return top_ten[place % 2] if place <= 10 else None
+
+
 def _draw_report_table(
     parent: tk.Frame,
     report: _PlayerReport,
@@ -876,25 +1178,18 @@ def _draw_report_table(
             for month, count, avg in report.months
         ]
 
-    medals = (
-        ("#574422", "#394659", "#56382C") if dark_mode
-        else ("#FFF0C6", "#E1E9F6", "#FFE2D1")
-    )
-    top_ten = ("#382C46", "#41324F") if dark_mode else ("#F3EDFD", "#EDE4FA")
     best_month = max((n for month, n, _ in report.months if month != "Brak daty"), default=0)
 
     def _highlight(_index: int, row: list[Any]) -> str | None:
         """Wyróżnia medale, miejsca 4–10 lub najaktywniejszy miesiąc."""
         if ranking:
-            place = row[0]
-            if place <= 3:
-                return medals[place - 1]
-            return top_ten[place % 2] if place <= 10 else None
+            return _rank_color(row[0], dark_mode)
         if row[0] != "Brak daty" and row[1] == best_month:
             return "#164742" if dark_mode else "#D7F5EF"
         return None
 
-    _draw_table(parent, headers, rows, dark_mode, expanded, ranking, _highlight)
+    layout = "ranking" if ranking else "default"
+    _draw_table(parent, headers, rows, dark_mode, expanded, layout, _highlight)
 
 
 def _draw_table(
@@ -903,19 +1198,24 @@ def _draw_table(
     rows: _TableRows,
     dark_mode: bool,
     expanded: bool,
-    ranking: bool = False,
+    layout: Literal["default", "ranking", "campaigns", "comparison"] = "default",
     highlight: Callable[[int, list[Any]], str | None] | None = None,
     column_colors: dict[int, ColumnColors] | None = None,
 ) -> None:
     """Rozmieszcza kolumnę nazw i kolumny liczbowe w tabeli tylko do odczytu."""
     font = tkfont.Font(family="Segoe UI", size=scale_font_size(10), weight="bold")
-    widths = [font.measure(header) + 16 for header in headers]
-    if ranking:
+    widths = [font.measure(header) + (10 if layout == "comparison" else 16) for header in headers]
+    if layout == "ranking":
         widths[-1] = max(widths[-1], font.measure("100,0%") + 16)
-    name_index = 1 if ranking else 0
-    numeric = [i for i in range(len(headers)) if i != name_index]
+    name_index = 1 if layout in ("ranking", "campaigns") else 0
+    numeric = [0, 3] if layout == "campaigns" else [
+        i for i in range(len(headers)) if i != name_index
+    ]
     host = parent
-    if not expanded:
+    if layout == "comparison":
+        for i in numeric:
+            widths[i] = max(widths[i], max(font.measure(row[i]) for row in rows) + 10)
+    elif not expanded:
         host = tk.Frame(parent, bg=parent.cget("bg"), height=213)
         host.pack(fill=tk.BOTH, expand=True, padx=16, pady=(6, 16))
         host.pack_propagate(False)
@@ -925,16 +1225,32 @@ def _draw_table(
         data=[[*row, i] for i, row in enumerate(rows)],
         edit_callback=None, id_col=id_col, hidden_cols=[id_col],
         center_cols=numeric, dark_mode=dark_mode, row_color_fn=highlight,
-        scrollable=not expanded, column_colors=column_colors,
+        tooltip_cols={"campaigns": [1, 2], "comparison": [0]}.get(layout),
+        scrollable=not expanded and layout != "comparison", column_colors=column_colors,
     )
-    if expanded:
+    if layout == "comparison":
+        table.pack(side=tk.BOTTOM, fill=tk.X, padx=10, pady=(4, 8))
+    elif expanded:
         table.pack(side=tk.BOTTOM, fill=tk.X, padx=16, pady=(6, 12))
     else:
         table.pack(fill=tk.BOTH, expand=True)
 
     def _fit_columns(event: Any) -> None:
         """Rozdziela wolne miejsce bez obcinania wartości i nagłówków liczbowych."""
-        if ranking and expanded:
+        if layout == "comparison":
+            new = widths.copy()
+            space = max(0, event.width - sum(new[1:]))
+            extra = max(0, space - widths[0])
+            padding = min(90, max(0, extra - 84) // (2 * len(numeric)))
+            for i in numeric:
+                new[i] += padding
+            new[0] = max(1, space - padding * len(numeric))
+        elif layout == "campaigns":
+            new = widths.copy()
+            extra = max(0, event.width - sum(new))
+            new[2] += extra // 3
+            new[1] += extra - extra // 3
+        elif layout == "ranking" and expanded:
             new = _rank_columns(event.width)
         else:
             new = widths.copy()
@@ -1055,12 +1371,207 @@ def _draw_title_chart(
     canvas.mpl_connect("resize_event", _fit_labels)
 
 
+def _fit_plot_label(label: Any, text: str, renderer: Any, limit: float) -> None:
+    """Skraca podpis wykresu do szerokości w pikselach, zachowując pełną nazwę w tabeli."""
+    label.set_text(text)
+    if label.get_window_extent(renderer).width <= limit:
+        return
+    low, high = 0, len(text)
+    while high - low > 1:
+        mid = (low + high) // 2
+        label.set_text(text[:mid] + "…")
+        if label.get_window_extent(renderer).width > limit:
+            high = mid
+        else:
+            low = mid
+    label.set_text(text[:low].rstrip() + "…")
+
+
+def _draw_year_comparison(
+    parent: tk.Frame, key: str, metric: str, years: tuple[str, str],
+    rows: list[_ComparisonRow], maximum: float, colors: tuple[ColumnColors, ColumnColors],
+    fg: str, expanded: bool, dark_mode: bool,
+) -> None:
+    """Rysuje dwie serie w kolorach lat i podaje dokładne wartości w tabeli pod wykresem."""
+    name = _COMPARISON_HEADERS[key]
+    if key == "campaigns" and not expanded:
+        name = "Kampania"
+    headers = [name, *years, "Ruch" if metric == "place" else "Zmiana"]
+    if metric not in ("place", "share"):
+        headers.append("Zmiana %")
+    cells = [_comparison_cells(row, metric) for row in rows]
+    _draw_table(
+        parent, headers, cells, dark_mode, expanded, "comparison",
+        column_colors={1: colors[0], 2: colors[1]},
+    )
+    figure = Figure(figsize=(5, 2.25), dpi=100, facecolor=parent.cget("bg"))
+    if key == "years":
+        # Jedna suma roczna na serię. Podpisy roczników mieszczą się pod słupkami.
+        axis = figure.add_axes((0.08, 0.15, 0.84, 0.82), facecolor=parent.cget("bg"))
+        axis.spines[:].set_visible(False)
+        axis.set_yticks([])
+        axis.set_xticks([0, 1], years)
+        axis.tick_params(length=0, colors=fg, labelsize=scale_font_size(14 if expanded else 10))
+        axis.set_xlim(-0.65, 1.65)
+        axis.set_ylim(0, maximum * 1.24)
+        axis.axhline(0, color=fg, alpha=0.4)
+        for i, count in enumerate((rows[0].base, rows[0].target)):
+            height = count or 0
+            axis.bar(i, height, width=0.55, color=colors[i].foreground)
+            axis.text(
+                i, height + 0.035 * maximum, cells[0][i + 1], color=fg,
+                ha="center", va="bottom", fontweight="bold",
+                fontsize=scale_font_size(20 if expanded else 13),
+            )
+        _show_plot(parent, figure, stretch=True)
+        return
+
+    axis = figure.add_axes((0.4, 0.02, 0.58, 0.96))
+    axis.set_axis_off()
+    axis.set_ylim(len(rows) - 0.5, -0.5)
+    axis.set_xlim(0, maximum)
+    names = []
+    scores = []
+    for i, row in enumerate(rows):
+        names.append(axis.text(
+            -0.04 * maximum, i, row.name, ha="right", va="center", color=fg, parse_math=False,
+        ))
+        for j, value in enumerate((row.base, row.target)):
+            y = i + (-0.18 if j == 0 else 0.18)
+            color = colors[j].foreground
+            length = value or 0
+            if metric == "place" and value is not None:
+                # Pierwsze miejsce ma najdłuższy słupek, etykieta podaje faktyczne miejsce.
+                length = maximum + 1 - value
+            axis.barh(y, length, height=0.28, color=color)
+            scores.append(axis.text(
+                length + maximum * 0.025, y, cells[i][j + 1], color=fg, va="center",
+            ))
+    canvas = _show_plot(parent, figure, stretch=True)
+
+    def _fit(event: Any) -> None:
+        """Mieści nazwy i wyniki na wspólnej skali, również w niskim oknie."""
+        renderer = canvas.get_renderer()
+        height = min(145, event.height * 0.96 / len(rows))
+        span = height * len(rows) / event.height
+        size = min(scale_font_size(12 if expanded else 10), max(8, height * 0.22))
+        for score in scores:
+            score.set_fontsize(size)
+            score.set_visible(height >= 38)
+        reserve = max(score.get_window_extent(renderer).width for score in scores) + 10
+        left = 0.40
+        width = max(0.1, 0.97 - left - reserve / event.width)
+        axis.set_position((left, (1 - span) / 2, width, span))
+        for label, row in zip(names, rows):
+            label.set_fontsize(size)
+            _fit_plot_label(label, row.name, renderer, (left - width * 0.04) * event.width - 4)
+
+    canvas.mpl_connect("resize_event", _fit)
+
+
+def _draw_campaign_chart(
+    parent: tk.Frame, campaigns: list[_Campaign], maximum: int, fg: str,
+    expanded: bool, dark_mode: bool,
+) -> None:
+    """Porównuje kampanie w kolejności z tabeli, ze wspólną skalą dla wszystkich stron."""
+    bg = parent.cget("bg")
+    figure = Figure(figsize=(5, 2.25), dpi=100, facecolor=bg)
+    axis = figure.add_axes((0.02, 0.02, 0.96, 0.96), xlim=(0, 1))
+    axis.set_ylim(len(campaigns) - 0.5, -0.5)
+    axis.set_axis_off()
+    track = "#414959" if dark_mode else "#E6EBF1"
+    accent = "#58CCC0" if dark_mode else "#23746E"
+    medals = ("#E9B646", "#9EACC4", "#D98A57")
+    colors = [medals[c.place - 1] if c.place <= 3 else accent for c in campaigns]
+    positions = range(len(campaigns))
+    tracks = axis.barh(positions, 1, color=track)
+    bars = axis.barh(positions, [c.sessions / maximum for c in campaigns], color=colors)
+    labels = []
+    for campaign in campaigns:
+        name = f"{campaign.place}. {campaign.title}  ·  {campaign.system}"
+        label = figure.text(0.02, 0, name, va="center", color=fg, parse_math=False)
+        score = figure.text(
+            0.98, 0, str(campaign.sessions), va="center", ha="right",
+            color=fg, fontweight="bold",
+        )
+        labels.append((name, label, score))
+    canvas = _show_plot(parent, figure, stretch=expanded)
+
+    def _fit_labels(event: Any) -> None:
+        """W niskim oknie umieszcza podpisy obok słupków i rezerwuje miejsce na wynik."""
+        renderer = canvas.get_renderer()
+        height = min(80, event.height * 0.96 / len(campaigns))
+        span = height * len(campaigns) / event.height
+        compact = height < 26
+        left, width = (0.54, 0.38) if compact else (0.02, 0.96)
+        axis.set_position((left, (1 - span) / 2, width, span))
+        for series in (tracks, bars):
+            for i, bar in enumerate(series):
+                bar.set_y(i + (-0.17 if compact else 0.215))
+                bar.set_height(0.34 if compact else 0.15)
+        size = min(scale_font_size(12 if expanded else 10), max(8, height * 0.35))
+        for i, (name, label, score) in enumerate(labels):
+            y = (1 + span) / 2 - (i + (0.5 if compact else 0.38)) * span / len(campaigns)
+            label.set_y(y)
+            score.set_y(y)
+            label.set_fontsize(size)
+            score.set_fontsize(size)
+            limit = event.width * 0.5 if compact else (
+                event.width * 0.96 - score.get_window_extent(renderer).width - 10
+            )
+            _fit_plot_label(label, name, renderer, limit)
+
+    canvas.mpl_connect("resize_event", _fit_labels)
+
+
+def _render_campaign_ranking(
+    parent: tk.Frame, report: _TitleReport, expanded: bool, dark_mode: bool,
+    fg: str, page: int,
+) -> None:
+    """Pokazuje ranking kampanii z miejscami wspólnymi dla równych wyników."""
+    _report_banner(parent, "campaigns", report, expanded)
+    note = "Liczba sesji w wybranym okresie"
+    if not report.ranking:
+        note = "Brak kampanii z tytułem w tym okresie"
+    if report.missing_titles:
+        note += ("   ·   " if expanded else "\n") + (
+            f"Pominięte sesje bez tytułu kampanii: {report.missing_titles}"
+        )
+    tk.Label(
+        parent, text=note, bg=parent.cget("bg"), fg="#CBD2E0" if dark_mode else "#53617A",
+        font=("Segoe UI", scale_font_size(12 if expanded else 10)),
+    ).pack(pady=(0, 4))
+    if not report.ranking:
+        return
+
+    shown = report.ranking[page * 10:page * 10 + 10] if expanded else report.ranking
+    headers = ["Miejsce", "Tytuł kampanii", "System RPG", "Sesje"]
+    rows = [[c.place, c.title, c.system, c.sessions] for c in shown]
+
+    def _table() -> None:
+        """Wyróżnia tę samą pozycję we wszystkich wierszach remisu."""
+        _draw_table(
+            parent, headers, rows, dark_mode, expanded, "campaigns",
+            lambda _index, row: _rank_color(row[0], dark_mode),
+        )
+
+    if expanded:
+        _table()
+    _draw_campaign_chart(
+        parent, shown if expanded else shown[:5], report.ranking[0].sessions,
+        fg, expanded, dark_mode,
+    )
+    if not expanded:
+        _table()
+
+
 def _render_title_report(
-    parent: tk.Frame, systems: list[_SystemTitles], expanded: bool, dark_mode: bool,
+    parent: tk.Frame, report: _TitleReport, expanded: bool, dark_mode: bool,
     fg: str, page: int,
 ) -> None:
     """Podsumowuje cały okres, a w powiększeniu pokazuje po dziesięć systemów."""
-    _report_banner(parent, "titles", systems, expanded)
+    _report_banner(parent, "titles", report, expanded)
+    systems = report.systems
     missing = sum(s.untitled for s in systems)
     note = "Różne tytuły (sesje danego typu)"
     if missing:
@@ -1300,7 +1811,7 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
 
     slots: list[tk.Frame] = []
     reports: Future[dict[str, _PlayerReport]] | None = None
-    title_reports: Future[dict[str, list[_SystemTitles]]] | None = None
+    title_reports: Future[dict[str, _TitleReport]] | None = None
     min_width = tkfont.Font(family="Segoe UI", size=scale_font_size(11)).measure("0" * 42)
 
     def _layout_cards(event: Any) -> None:
@@ -1318,28 +1829,78 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
         """Pomija wynik, gdy w trakcie odczytu użytkownik wymienił kartę."""
         tab.after(0, lambda: callback() if target.winfo_exists() else None)
 
-    def _open_stat_detail_dialog(
-        title: str, builder: Callable[[tk.Frame, bool], None], paged: bool = False,
+    def _view_switch(
+        parent: tk.Frame, state: dict[str, str], refresh: Callable[[], None],
     ) -> None:
-        """Otwiera powiększone okno pojedynczej statystyki (pełny wykres, bez przycięć)."""
+        """Zmienia tryb wyłącznie bieżącej karty lub bieżącego okna szczegółów."""
+        bar = tk.Frame(parent, bg=frame_bg)
+        bar.pack(pady=(5, 0))
+        buttons: dict[str, tk.Button] = {}
+
+        def _choose(mode: str) -> None:
+            """Zachowuje poprzednio wybrane lata przy powrocie do zwykłego widoku."""
+            if mode != state.get("view", "single"):
+                state["view"] = mode
+                _paint()
+                refresh()
+
+        def _paint() -> None:
+            """Wyróżnia aktywny tryb."""
+            for mode, button in buttons.items():
+                active = state.get("view", "single") == mode
+                button.configure(
+                    fg="white" if active else fg_color,
+                    bg="#255991" if active else ("#43495B" if dark_mode else "#E7ECF5"),
+                )
+
+        for mode, caption in (("single", "Widok zwykły"), ("compare", "Porównaj lata")):
+            button = tk.Button(
+                bar, text=caption, font=("Segoe UI", scale_font_size(10), "bold"),
+                relief="flat", cursor="hand2", command=lambda m=mode: _choose(m),
+                padx=10, pady=1, activebackground="#3673AD", activeforeground="white",
+            )
+            button.pack(side=tk.LEFT)
+            buttons[mode] = button
+        _paint()
+
+    def _open_stat_detail_dialog(
+        state: dict[str, str], builder: Callable[[tk.Frame, bool, dict[str, str]], None],
+    ) -> None:
+        """Powiększa bieżący widok. Zmiany w oknie dotyczą tylko kopii ustawień karty."""
         root = tab.winfo_toplevel()
         dialog = create_ctk_toplevel(root)
-        dialog.title(title)
+        dialog.title(_CARD_NAMES[state["stat"]])
         dialog.resizable(True, True)  # odblokowuje też przycisk maksymalizacji
         dialog.transient(root)
-        width, height = apply_safe_geometry(dialog, root, 1100 if paged else 1000, 820)
+        width, height = apply_safe_geometry(dialog, root, 1100, 860)
         dialog.after(50, lambda: enable_maximize_button(dialog))
 
-        dialog_bg = tk.Frame(dialog, bg=bg_color)  # type: ignore
+        outer = tk.Frame(dialog, bg=frame_bg)
+        outer.pack(fill=tk.BOTH, expand=True)
+        body = tk.Frame(outer, bg=bg_color)
+
+        def _refresh() -> None:
+            """Dobiera sposób prezentacji do aktualnego trybu okna."""
+            for child in body.winfo_children():
+                child.destroy()
+            paged = state.get("view") == "compare" or state["stat"] in _FIXED_REPORTS
+            if paged:
+                dialog.minsize(min(width, 840), min(height, 750))
+                content = tk.Frame(body, bg=frame_bg)
+                content.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+            else:
+                dialog.minsize(1, 1)
+                content = _scrollable_detail(body)
+            builder(content, True, state)
+
+        _view_switch(outer, state, _refresh)
+        body.pack(fill=tk.BOTH, expand=True)
+        _refresh()
+
+    def _scrollable_detail(parent: tk.Frame) -> tk.Frame:
+        """Przygotowuje przewijany obszar dla standardowych wykresów bez stron."""
+        dialog_bg = tk.Frame(parent, bg=bg_color)
         dialog_bg.pack(fill=tk.BOTH, expand=True)
-
-        if paged:
-            dialog.minsize(min(width, 840), min(height, 710))
-            detail_content = tk.Frame(dialog_bg, bg=frame_bg)
-            detail_content.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
-            builder(detail_content, True)
-            return
-
         detail_canvas = tk.Canvas(dialog_bg, bg=bg_color, highlightthickness=0)  # type: ignore
         detail_scrollbar = ttk.Scrollbar(dialog_bg, orient="vertical", command=detail_canvas.yview)  # type: ignore
         detail_content = tk.Frame(detail_canvas, bg=frame_bg, relief='solid', borderwidth=1)  # type: ignore
@@ -1367,21 +1928,19 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
 
         dialog_bg.bind("<Enter>", _bind_detail_wheel)
         dialog_bg.bind("<Leave>", _unbind_detail_wheel)
-        dialog.protocol("WM_DELETE_WINDOW", lambda: (_unbind_detail_wheel(), dialog.destroy()))
+        dialog_bg.bind("<Destroy>", _unbind_detail_wheel)
+        return detail_content
 
-        builder(detail_content, True)
-
-    def _build_year_pie_module(parent: tk.Frame, expanded: bool = False) -> None:
+    def _build_year_pie_module(
+        parent: tk.Frame, expanded: bool, open_detail: Callable[[], None],
+    ) -> None:
         """Buduje statystykę 'Sesje wg roku' — używane dla karty i powiększonego okna."""
         title_font = 18 if expanded else 14
         body_font = 14 if expanded else 12
         small_font = 13 if expanded else 11
 
         def _open_dialog(_e: Any = None) -> None:
-            _open_stat_detail_dialog(
-                "📊 Liczba sesji RPG przeprowadzonych w poszczególnych latach",
-                _build_year_pie_module,
-            )
+            open_detail()
 
         stats_title = tk.Label(
             parent,
@@ -2221,6 +2780,177 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
             if not expanded:
                 _bind_click_recursive(parent, _open_dialog)
 
+    def _build_comparison(
+        parent: tk.Frame, expanded: bool, card: dict[str, str],
+        data: dict[str, _PlayerReport] | dict[str, _TitleReport],
+        open_detail: Callable[[], None],
+    ) -> None:
+        """Porównuje dwa niezależnie wybrane lata w karcie lub w jej powiększeniu."""
+        key = card["stat"]
+        years = [year for year in data if year != _ALL_YEARS]
+        font = ("Segoe UI", scale_font_size(12 if expanded else 10))
+        total = data[_ALL_YEARS]
+        if key == "roles" and isinstance(total, _PlayerReport) and not total.has_main_user:
+            message = "Wskaż głównego użytkownika w zakładce Gracze."
+        elif len(years) < 2:
+            message = "Do porównania potrzebne są sesje z co najmniej dwóch różnych lat."
+        else:
+            message = ""
+        if message:
+            tk.Label(
+                parent, text=message, bg=frame_bg, fg=fg_color, font=font, wraplength=280,
+            ).pack(pady=32)
+            return
+
+        if dark_mode:
+            colors = (
+                ColumnColors("#1D548F", "#8EC5FF", "#203854", "#253F5E"),
+                ColumnColors("#994A14", "#FFB977", "#483224", "#523A28"),
+            )
+        else:
+            colors = (
+                ColumnColors("#185795", "#195997", "#E6F1FF", "#D9EAFF"),
+                ColumnColors("#A54B12", "#A74C13", "#FFF0E1", "#FFE6CD"),
+            )
+        target = card.get("target_year", card["period"])
+        if target not in years:
+            target = years[0]
+        base = card.get("base_year", "")
+        if base not in years or base == target:
+            base = next((y for y in years if int(y) < int(target)), years[-2])
+        options = _COMPARISON_METRICS[key]
+        metric = card.get("metric", "")
+        if metric not in options:
+            metric = next(iter(options))
+        controls = tk.Frame(parent, bg=frame_bg)
+        controls.pack(pady=(8, 5))
+
+        def _year_box(column: int, caption: str, year: str, color: str) -> ttk.Combobox:
+            """Oznacza listę takim samym kolorem jak serię i kolumnę z danego roku."""
+            tk.Label(
+                controls, text=caption, bg=frame_bg, fg=color, font=(*font, "bold"),
+            ).grid(row=0, column=column, pady=(0, 3))
+            box = ttk.Combobox(
+                controls, state="readonly", values=years, width=8, font=font, style=combo_style,
+            )
+            box.set(year)
+            box.grid(row=1, column=column, sticky="ew")
+            return box
+
+        first = _year_box(0, "Rok bazowy", base, colors[0].foreground)
+        second = _year_box(2, "Porównywany", target, colors[1].foreground)
+        measure = ttk.Combobox(
+            controls, state="readonly", values=list(options.values()),
+            width=23, font=font, style=combo_style,
+        )
+        measure.set(options[metric])
+        if expanded:
+            tk.Label(
+                controls, text="Miara", bg=frame_bg, fg=fg_color, font=(*font, "bold"),
+            ).grid(row=0, column=3, padx=(24, 0), pady=(0, 3))
+            measure.grid(row=1, column=3, padx=(24, 0))
+        else:
+            measure.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(8, 0))
+        content = tk.Frame(parent, bg=frame_bg)
+        content.pack(fill=tk.BOTH, expand=True)
+        all_sessions = sum(
+            report.sessions for year, report in data.items()
+            if year != _ALL_YEARS and isinstance(report, _PlayerReport)
+        )
+
+        def _update(event: Any = None) -> None:
+            """Przy wyborze drugiego z widocznych lat zamienia je miejscami."""
+            if first.get() == second.get():
+                if event is not None and event.widget == first:
+                    second.set(card["base_year"])
+                else:
+                    first.set(card["target_year"])
+            a, b = first.get(), second.get()
+            selected = list(options)[measure.current()]
+            card.update(base_year=a, target_year=b, metric=selected)
+            for child in content.winfo_children():
+                child.destroy()
+            host = tk.Frame(content, bg=frame_bg)
+            host.pack(fill=tk.BOTH, expand=True)
+            task = _REPORT_WORKER.submit(
+                _compare_years, key, selected, data[a], data[b], all_sessions,
+            )
+
+            def _display() -> None:
+                """Pomija nieaktualne wyniki po zmianie lat, miary lub statystyki."""
+                if not host.winfo_exists():
+                    return
+                if not task.done():
+                    tab.after(30, _display)
+                    return
+                try:
+                    rows = task.result()
+                except Exception:
+                    _log.exception("Nie udało się porównać lat dla statystyki %s", key)
+                    tk.Label(
+                        host, text="Błąd porównania lat", font=font, bg=frame_bg, fg=fg_color,
+                    ).pack(pady=20)
+                    return
+                if not rows:
+                    text = "Brak danych w obu latach"
+                elif selected == "place":
+                    text = "Dłuższy słupek oznacza lepsze miejsce.\n↑ awans   ·   ↓ spadek"
+                elif selected == "share":
+                    text = "Różnica w punktach procentowych"
+                else:
+                    text = f"Zmiana względem roku {a}"
+                    if any(not r.base or r.target is None for r in rows):
+                        text += "\nKreska oznacza brak podstawy do obliczeń."
+                tk.Label(
+                    host, text=text, font=font, bg=frame_bg, fg=fg_color,
+                    wraplength=700 if expanded else 300,
+                ).pack(pady=(3, 5))
+                if not rows:
+                    return
+
+                page_size = 6 if key == "months" else (10 if expanded else 5)
+                maximum = max(max(r.base or 0, r.target or 0) for r in rows) or 1
+                pager = tk.Frame(host, bg=frame_bg)
+                pager.pack(side=tk.BOTTOM, pady=(2, 8))
+                chart = tk.Frame(host, bg=frame_bg)
+                chart.pack(fill=tk.BOTH, expand=True)
+
+                def _page(index: int) -> None:
+                    """Pokazuje te same pozycje obu lat na wykresie i w tabeli."""
+                    for child in chart.winfo_children():
+                        child.destroy()
+                    start = index * page_size
+                    _draw_year_comparison(
+                        chart, key, selected, (a, b), rows[start:start + page_size],
+                        maximum, colors, fg_color, expanded, dark_mode,
+                    )
+                    if not expanded:
+                        for child in chart.winfo_children():
+                            _bind_click_recursive(child, lambda _e: open_detail())
+
+                labels = [
+                    f"{i + 1}–{min(i + page_size, len(rows))} z {len(rows)}"
+                    for i in range(0, len(rows), page_size)
+                ] if len(rows) > page_size else []
+                _page_selector(pager, labels, _page, fg_color, colors[0].header)
+
+            _display()
+
+        def _swap() -> None:
+            """Odwraca kierunek porównania wraz z podstawą procentów."""
+            a, b = first.get(), second.get()
+            first.set(b)
+            second.set(a)
+            _update()
+
+        tk.Button(
+            controls, text="⇄", command=_swap, font=(*font, "bold"), cursor="hand2",
+            relief="flat", fg=fg_color, bg=bg_color, padx=8, pady=0,
+        ).grid(row=1, column=1, padx=10)
+        for box in (first, second, measure):
+            box.bind("<<ComboboxSelected>>", _update)
+        _update()
+
     def _build_report_module(
         parent: tk.Frame,
         expanded: bool,
@@ -2230,7 +2960,8 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
         """Współdzieli odczyt danych między nowymi kartami do odświeżenia zakładki."""
         nonlocal reports, title_reports
         key = card["stat"]
-        if key == "titles":
+        comparing = card.get("view") == "compare"
+        if key in ("titles", "campaigns", "systems"):
             if title_reports is None:
                 title_reports = _REPORT_WORKER.submit(_load_title_reports)
             future = title_reports
@@ -2239,7 +2970,7 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
                 reports = _REPORT_WORKER.submit(_load_player_reports)
             future = reports
         paged = expanded and key in _FIXED_REPORTS
-        if expanded and not paged:
+        if expanded and not paged and not comparing:
             tk.Label(
                 parent, text=_CARD_NAMES[key], bg=frame_bg, fg=fg_color,
                 font=("Segoe UI", scale_font_size(18), "bold"),
@@ -2265,6 +2996,9 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
                 return
 
             loading.destroy()
+            if comparing:
+                _build_comparison(parent, expanded, card, data, open_detail)
+                return
             controls = tk.Frame(parent, bg=frame_bg)
             controls.pack(pady=(14, 8), padx=16, fill=tk.X if paged else tk.NONE)
             if paged:
@@ -2277,7 +3011,8 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
             if paged:
                 pager.pack(side=tk.RIGHT)
             font = ("Segoe UI", scale_font_size(13 if expanded else 11))
-            filters = tk.Frame(parent, bg=frame_bg) if key == "titles" and expanded else controls
+            separate_filters = expanded and key in ("titles", "campaigns")
+            filters = tk.Frame(parent, bg=frame_bg) if separate_filters else controls
             period_label = tk.Label(filters, text="Okres", bg=frame_bg, fg=fg_color, font=font)
             periods = list(data)
             combo = ttk.Combobox(
@@ -2310,7 +3045,7 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
                 combo.pack(side=tk.LEFT)
             content = tk.Frame(parent, bg=frame_bg)
             content.pack(fill=tk.BOTH, expand=True)
-            if key == "titles" and expanded:
+            if separate_filters:
                 def _layout_filters(_event: Any) -> None:
                     """Przenosi filtry pod tytuł, gdy brakuje miejsca obok strzałek."""
                     needed = title.winfo_reqwidth() + filters.winfo_reqwidth() + 46
@@ -2325,15 +3060,18 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
             first_layout = True
 
             def _show(
-                report: _PlayerReport | list[_SystemTitles],
+                report: _PlayerReport | _TitleReport,
                 rows: _TableRows | None = None,
                 page: int = 0,
             ) -> None:
                 """Rysuje tylko bieżącą stronę, razem z jej podsumowaniem."""
                 for child in content.winfo_children():
                     child.destroy()
-                if isinstance(report, list):
-                    _render_title_report(content, report, expanded, dark_mode, fg_color, page)
+                if isinstance(report, _TitleReport):
+                    render = (
+                        _render_campaign_ranking if key == "campaigns" else _render_title_report
+                    )
+                    render(content, report, expanded, dark_mode, fg_color, page)
                 else:
                     _render_player_report(
                         content, report, key, expanded, dark_mode, fg_color, rows,
@@ -2350,18 +3088,19 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
                     card["period"] = period
                     rank_page = 0
                 report = data[period]
-                if isinstance(report, list) and sort_box is not None:
+                if isinstance(report, _TitleReport) and sort_box is not None:
                     order = list(_TITLE_SORTS)[sort_box.current()]
                     card["title_sort"] = order
                     if order == "adventures":
                         # Przy remisie zachowaj kolejność według liczby sesji i nazwy.
-                        report = sorted(report, key=lambda s: s.adventures, reverse=True)
+                        ordered = sorted(report.systems, key=lambda s: s.adventures, reverse=True)
+                        report = replace(report, systems=ordered)
                 if not paged:
                     _show(report)
                     return
                 accent = _REPORT_COLORS[key][0]
-                if isinstance(report, list):
-                    total = len(report)
+                if isinstance(report, _TitleReport):
+                    total = len(report.ranking if key == "campaigns" else report.systems)
                     labels = [
                         f"{start + 1}–{min(start + 10, total)} z {total}"
                         for start in range(0, total, 10)
@@ -2436,12 +3175,13 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
         )
         selector.set(_CARD_NAMES[card["stat"]])
 
-        def _build(parent: tk.Frame, expanded: bool = False) -> None:
+        def _build(parent: tk.Frame, expanded: bool, state: dict[str, str]) -> None:
             """Używa tego samego widoku dla karty i okna szczegółów."""
-            state = card.copy() if expanded else card
             key = state["stat"]
-            if key == "years":
-                _build_year_pie_module(parent, expanded)
+            if state.get("view") == "compare":
+                _build_report_module(parent, expanded, state, _open)
+            elif key == "years":
+                _build_year_pie_module(parent, expanded, _open)
             elif key == "roles":
                 _build_user_stats_module(parent, expanded, state, _open)
             elif key == "systems":
@@ -2451,10 +3191,7 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
 
         def _open() -> None:
             """Otwiera szczegóły bieżącej statystyki z wybranym okresem."""
-            key = card["stat"]
-            _open_stat_detail_dialog(
-                _CARD_NAMES[key], _build, paged=key in _FIXED_REPORTS,
-            )
+            _open_stat_detail_dialog(card.copy(), _build)
 
         expand_button = tk.Button(
             controls, text="Powiększ", command=_open, relief="flat", cursor="hand2",
@@ -2465,11 +3202,13 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
         selector.pack(side=tk.LEFT, fill=tk.X, expand=True)
         ttk.Separator(slot).pack(fill=tk.X, padx=12)
         body = tk.Frame(slot, bg=frame_bg)
-        body.pack(fill=tk.BOTH, expand=True)
 
         def _select(_event: Any = None) -> None:
             """Wymienia tylko zawartość wskazanej karty."""
-            card["stat"] = list(_CARD_NAMES)[selector.current()]
+            key = list(_CARD_NAMES)[selector.current()]
+            if key != card["stat"]:
+                card.pop("metric", None)
+            card["stat"] = key
             colors = _REPORT_COLORS.get(card["stat"])
             if colors:
                 slot.configure(
@@ -2486,8 +3225,10 @@ def fill_statystyki_tab(tab: Any, dark_mode: bool = False) -> None:
                 child.destroy()
             parent = tk.Frame(body, bg=frame_bg)
             parent.pack(fill=tk.BOTH, expand=True)
-            _build(parent)
+            _build(parent, False, card)
 
+        _view_switch(slot, card, _select)
+        body.pack(fill=tk.BOTH, expand=True)
         selector.bind("<<ComboboxSelected>>", _select)
         _select()
 

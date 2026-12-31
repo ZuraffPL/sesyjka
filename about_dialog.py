@@ -10,7 +10,7 @@ import logging
 _log = logging.getLogger("about_dialog")
 
 
-def show_about_dialog(parent: Any, app_name: str = "Sesyjka", app_version: str = "0.4.62") -> None:
+def show_about_dialog(parent: Any, app_name: str = "Sesyjka", app_version: str = "0.4.64") -> None:
     """
     Wyświetla okno dialogowe "O programie" z informacjami o aplikacji.
 
@@ -185,7 +185,9 @@ INTERFEJS UŻYTKOWNIKA:
 • Wirtualizacja wierszy w tabelach — płynne działanie nawet przy 500+ rekordach
 
 STATYSTYKI:
-• Trzy niezależne karty z wyborem spośród dziewięciu statystyk
+• Trzy niezależne karty z wyborem spośród dziesięciu statystyk
+• Porównanie dwóch lat na wykresie i w tabeli w każdej statystyce
+  – różnice liczbowe, zmiany procentowe, punkty procentowe i zmiany miejsc
 • Zapamiętywanie kart, okresów i sposobu sortowania
 • Sesje według lat oraz zestawienia dla roku lub wszystkich lat
   – liczba sesji w każdym systemie RPG i porównanie ról MG i gracza
@@ -195,12 +197,13 @@ STATYSTYKI:
   – ranking graczy z udziałem procentowym i wyróżnieniem TOP 10
   – jednostrzały i sesje kampanii w liczbach i procentach
   – różne tytuły jednostrzałów i kampanii w każdym systemie RPG
+  – ranking najdłuższych kampanii według liczby sesji
 • Przygody i kampanie — liczba tytułów i sesje danego typu w nawiasach
   – sortowanie według liczby sesji lub przygód
   – kolorowa tabela z osobną kolumną dla sesji bez tytułu
   – do 10 systemów na stronie w powiększeniu
 • Medale i ksywki na podium, wspólne miejsca przy remisach (1, 2, 2, 3)
-• Powiększone tabele bez przewijania, z całym rokiem na jednej stronie
+• Powiększone tabele bez przewijania, w porównaniu miesięcy po pół roku na stronie
 • Wykresy z motywami RPG w jasnym i ciemnym trybie
 • Pobieranie danych w tle, odświeżanie automatyczne i ręczne
 

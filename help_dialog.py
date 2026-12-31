@@ -130,10 +130,9 @@ _HELP_CONTENT: list[tuple[str, str]] = [
     ("sep", ""),
 
     ("h1", "📊 Zakładka: Statystyki"),
-    ("h2", "Jak porównać wyniki"),
-    ("p",  "Na każdej z trzech kart wybierz jedną z dziewięciu statystyk. Aby porównać dwa "
-           "lata, wybierz tę samą statystykę na dwóch kartach i ustaw różne okresy. "
-           "Sesyjka zapamięta wybór na kartach po zamknięciu programu."),
+    ("h2", "Karty i widok zwykły"),
+    ("p",  "Na każdej z trzech kart wybierz jedną z dziesięciu statystyk. Sesyjka zapamięta "
+           "statystykę, tryb, okresy i miarę osobno dla każdej karty."),
     ("li", "Domyślnie widzisz sesje według lat, porównanie ról MG i gracza oraz sesje "
            "według systemu. Wykres sesji według lat pokazuje wszystkie lata jednocześnie."),
     ("li", "W pozostałych zestawieniach, w tym w porównaniu ról MG i gracza oraz liczbie "
@@ -141,6 +140,25 @@ _HELP_CONTENT: list[tuple[str, str]] = [
            "lub sortowania w powiększeniu dotyczy tylko otwartego okna."),
     ("li", "Dane wczytują się w tle. Aby pobrać je ponownie, kliknij "
            "\u201eOdśwież statystyki\u201d."),
+    ("h2", "Porównaj lata"),
+    ("p",  "Na karcie lub w powiększeniu kliknij \u201ePorównaj lata\u201d. Wybierz "
+           "dwa różne lata z zapisanymi sesjami. Niebieski oznacza rok bazowy, a "
+           "pomarańczowy rok porównywany. Przycisk ⇄ zamienia je miejscami."),
+    ("li", "Z listy miar wybierz, co chcesz porównać. Na przykład w statystyce miesięcznej "
+           "możesz wybrać liczbę sesji lub średnią liczbę graczy. Miesiąc bez sesji "
+           "ma wynik 0 sesji i nie ma średniej."),
+    ("li", "Sesyjka odejmuje wynik bazowy od porównywanego. Zmiana z 8 do 12 sesji to "
+           "+4 i +50%. W drugą stronę to −4 i −33,3%. Kreska oznacza brak danych lub "
+           "niemożność obliczenia procentu przy zerowej wartości bazowej."),
+    ("li", "Zmiana udziału z 30% do 40% to +10 punktów procentowych (p.p.). W statystyce "
+           "\u201eSesje według lat\u201d udział liczony jest względem wszystkich sesji "
+           "z rozpoznanym rokiem."),
+    ("li", "W rankingach wybierz \u201eMiejsce w rankingu\u201d. Awans z 5. na 2. miejsce "
+           "to ↑ 3. Wejście oznacza obecność tylko w roku porównywanym, a Poza tylko "
+           "w bazowym. Przy porównaniu liczby sesji brak wystąpień w roku daje 0."),
+    ("li", "Strzałki zmieniają stronę wykresu i tabeli razem. Wybór w powiększeniu nie "
+           "zmienia karty. Kliknij \u201eWidok zwykły\u201d, aby wrócić do poprzedniego "
+           "zestawienia."),
     ("h2", "Gracze i MG"),
     ("p",  "Te trzy zestawienia uwzględniają graczy i MG ze wszystkich sesji w wybranym "
            "okresie. Główny użytkownik jest pomijany. Jeśli go nie ustawisz, zobaczysz "
@@ -176,12 +194,23 @@ _HELP_CONTENT: list[tuple[str, str]] = [
            "decyduje liczba sesji, następnie nazwa systemu. Karta zapamiętuje wybór."),
     ("li", "Na karcie wykres pokazuje do pięciu pierwszych systemów. W powiększeniu "
            "wykres i tabela pokazują do dziesięciu systemów na stronie."),
+    ("h2", "Najdłuższe kampanie"),
+    ("p",  "Ranking porządkuje kampanie od największej liczby sesji. Wybierz rok, aby "
+           "policzyć sesje tylko z tego roku, lub \u201eWszystkie lata\u201d, aby "
+           "zsumować sesje z całej kampanii. Remisy dają wspólne miejsce (1, 2, 2, 3)."),
+    ("li", "Ten sam tytuł w różnych systemach oznacza osobne kampanie. W obrębie systemu "
+           "wielkość liter i dodatkowe odstępy nie mają znaczenia. Sesyjka pomija sesje "
+           "bez tytułu kampanii i podaje ich liczbę nad wykresem."),
+    ("li", "Wykres na karcie pokazuje do pięciu kampanii, a tabela cały ranking. "
+           "Najedź na ucięty tytuł lub nazwę systemu, aby zobaczyć pełny tekst. "
+           "W powiększeniu każda strona mieści do dziesięciu kampanii."),
     ("h2", "Powiększenie i strony"),
     ("li", "Kliknij \u201ePowiększ\u201d lub wykres. Okno możesz zmaksymalizować. "
            "W powiększonych tabelach strony zmieniasz strzałkami bez przewijania."),
-    ("li", "W widoku miesięcznym mieści się cały rok. Dla wszystkich lat kolejne strony "
-           "pokazują lata chronologicznie. W zestawieniu ról na stronie widać do 10 lat."),
-    ("li", "Pierwsza strona rankingu pokazuje miejsca 1–10. Przy bardzo licznych remisach "
+    ("li", "W zwykłym widoku miesięcznym mieści się cały rok. Przy porównaniu lat każda "
+           "strona pokazuje sześć miesięcy. W zwykłym zestawieniu ról na stronie widać "
+           "do dziesięciu lat."),
+    ("li", "Pierwsza strona rankingu graczy pokazuje miejsca 1–10. Przy licznych remisach "
            "dalsze ksywki znajdziesz na stronie z dopiskiem \u201e(cd.)\u201d."),
     ("sep", ""),
 

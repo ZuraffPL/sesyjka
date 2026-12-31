@@ -197,8 +197,7 @@ class _Tooltip:
         y = self._w.winfo_rooty() - 28
         self._win = tk.Toplevel(self._w)
         self._win.wm_overrideredirect(True)
-        self._win.wm_geometry(f"+{x}+{y}")
-        tk.Label(
+        label = tk.Label(
             self._win,
             text=self._text,
             bg="#ffffc0",
@@ -208,7 +207,15 @@ class _Tooltip:
             bd=1,
             padx=6,
             pady=2,
-        ).pack()
+        )
+        if isinstance(self._w, tk.Label):
+            owner = self._w.winfo_toplevel()
+            label.configure(wraplength=min(520, owner.winfo_width() - 24), justify=tk.LEFT)
+            right = owner.winfo_rootx() + owner.winfo_width()
+            x = min(x, right - label.winfo_reqwidth() - 4)
+            y = self._w.winfo_rooty() - label.winfo_reqheight() - 4
+        self._win.wm_geometry(f"+{x}+{y}")
+        label.pack()
 
     def _hide(self, _: Any = None) -> None:
         if self._win:
@@ -243,6 +250,8 @@ class CTkDataTable(tk.Frame):
         Kolumny renderowane jako linki (niebieski tekst).
     center_cols : list[int]
         Kolumny z centrowaniem tekstu.
+    tooltip_cols : list[int]
+        Kolumny z podpowiedzią, gdy tekst nie mieści się w komórce.
     dark_mode : bool
         Czy używać palety ciemnej.
     sort_callback : Callable[[int], None] | None
@@ -278,6 +287,7 @@ class CTkDataTable(tk.Frame):
         row_color_fn: Optional[Callable[[int, List[Any]], Any]] = None,
         link_cols: Optional[List[int]] = None,
         center_cols: Optional[List[int]] = None,
+        tooltip_cols: Optional[List[int]] = None,
         dark_mode: bool = False,
         sort_callback: Optional[Callable[[int], None]] = None,
         cell_click_callback: Optional[Callable[[int, int, List[Any]], None]] = None,
@@ -302,6 +312,7 @@ class CTkDataTable(tk.Frame):
         self._color_fn = row_color_fn
         self._link_cols = set(link_cols or [])
         self._center_cols = set(center_cols or [])
+        self._tooltip_cols = set(tooltip_cols or [])
         self._sort_cb = sort_callback
         self._cell_cb = cell_click_callback
         self._rc_cb = right_click_callback
@@ -1008,6 +1019,8 @@ class CTkDataTable(tk.Frame):
             lbl.place(x=x, y=0, width=w, height=_ROW_H)
             lbl.bind("<Enter>", _on_enter)
             lbl.bind("<Leave>", _on_leave)
+            if j in self._tooltip_cols and lbl.winfo_reqwidth() > w:
+                _Tooltip(lbl, text)
             lbl.bind("<Button-1>", _on_click)
             ri_dbl3, rd_dbl3 = i, list(row)
             lbl.bind(

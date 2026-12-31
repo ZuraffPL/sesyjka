@@ -62,6 +62,36 @@ def show_version_history_dialog(parent: Any, app_name: str = "Sesyjka") -> None:
     # Historia wersji
     version_history = [  # type: ignore
         {
+            "version": "0.4.64",
+            "date": "31.12.2026",
+            "changes": [
+                "🏆 NAJDŁUŻSZE KAMPANIE:°",
+                "",
+                "✅ DZIESIĄTA STATYSTYKA:",
+                "  • Sprawdź liczbę sesji każdej kampanii w roku lub we wszystkich latach.",
+                "  • Ten sam tytuł w różnych systemach oznacza osobne kampanie.",
+                "  • Wielkość liter i dodatkowe odstępy w tytule nie zmieniają wyniku.",
+                "  • Sesje bez tytułu kampanii są pomijane. Ich liczbę widać nad wykresem.",
+                "  • Remisy dają wspólne miejsce, bez luk w numeracji (1, 2, 2, 3).",
+                "  • Wykres pokazuje do pięciu kampanii, a tabela cały ranking.",
+                "  • W powiększeniu każda strona mieści do dziesięciu kampanii.",
+                "  • Najedź na ucięty tytuł lub nazwę systemu, aby przeczytać pełny tekst.",
+                "",
+                "📊 PORÓWNANIE LAT:°",
+                "",
+                "✅ WYKRES I TABELA W KAŻDEJ STATYSTYCE:",
+                "  • Kliknij \u201ePorównaj lata\u201d na karcie lub w powiększeniu.",
+                "  • Wybierz rok bazowy i porównywany. Przycisk ⇄ zamienia je miejscami.",
+                "  • Wybierz miarę, np. liczbę sesji lub średnią graczy w miesiącu.",
+                "  • Tabela pokazuje różnicę i zmianę procentową względem roku bazowego.",
+                "  • Przy zerowej podstawie zamiast procentu zobaczysz kreskę.",
+                "  • Różnice udziałów są wyrażone w punktach procentowych.",
+                "  • Sprawdź awanse i spadki oraz pozycje obecne tylko w jednym roku.",
+                "  • Karty zapamiętują tryb, lata i miarę niezależnie od siebie.",
+                "  • Zmiany w powiększeniu dotyczą tylko otwartego okna.",
+            ],
+        },
+        {
             "version": "0.4.62",
             "date": "30.12.2026",
             "changes": [

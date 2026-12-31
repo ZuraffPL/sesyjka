@@ -1,6 +1,6 @@
 # Sesyjka - TTRPG Base Manager
 
-![Version](https://img.shields.io/badge/version-0.4.62-blue)
+![Version](https://img.shields.io/badge/version-0.4.64-blue)
 ![Python](https://img.shields.io/badge/python-3.14.4-green)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010-lightgrey)
 
@@ -40,9 +40,9 @@ Aplikacja desktopowa do zarządzania danymi związanymi z grami RPG (Tabletop Ro
 
 ### 📊 Statystyki
 
-Na każdej z **trzech kart** wybierz jedną z dziewięciu statystyk. Możesz powtórzyć tę samą statystykę na kilku kartach, żeby porównać różne lata. Aplikacja zapamiętuje wybór przy zamknięciu.
+Na każdej z **trzech kart** wybierz jedną z dziesięciu statystyk. Kliknij **Porównaj lata**, żeby zobaczyć wyniki dwóch lat na jednym wykresie i w jednej tabeli. Aplikacja zapamiętuje tryb, lata i wybraną miarę osobno dla każdej karty.
 
-Domyślnie karty pokazują sesje według lat, porównanie ról MG i gracza oraz sesje według systemu. W każdej statystyce poza przekrojowym wykresem **Sesje według lat** możesz wybrać rok lub opcję **Wszystkie lata**.
+Domyślnie karty pokazują sesje według lat, porównanie ról MG i gracza oraz sesje według systemu. W trybie **Widok zwykły** możesz wybrać rok lub opcję **Wszystkie lata**. Wykres **Sesje według lat** pokazuje wtedy wszystkie lata jednocześnie.
 
 | Statystyka | Co pokazuje |
 |---|---|
@@ -55,6 +55,18 @@ Domyślnie karty pokazują sesje według lat, porównanie ról MG i gracza oraz 
 | Ranking graczy | Ksywkę, liczbę sesji i odsetek wszystkich sesji z udziałem danej osoby. Remisy dają wspólne miejsce (1, 2, 2, 3). |
 | Jednostrzały vs Kampanie | Liczbę i odsetek sesji z każdym oznaczeniem. Każda sesja kampanii liczy się osobno. |
 | Przygody i kampanie | Liczbę różnych jednostrzałów i kampanii według systemu RPG. W nawiasach na słupkach widać liczbę sesji danego typu. |
+| Najdłuższe kampanie | Miejsce, tytuł kampanii, system RPG i liczbę sesji w wybranym roku lub we wszystkich latach. Remisy dają wspólne miejsce. |
+
+W rankingu **Najdłuższe kampanie** ten sam tytuł w dwóch systemach zajmuje dwa osobne wiersze. W obrębie systemu Sesyjka pomija różnice w wielkości liter i odstępach. Sesje kampanii bez tytułu nie wchodzą do rankingu. Jeśli kampania miała 3 sesje w jednym roku i 5 w kolejnym, po wybraniu **Wszystkie lata** zobaczysz 8 sesji.
+
+#### Jak porównać dwa lata
+
+Wybierz **Porównaj lata** na karcie lub w powiększeniu. Niebieski oznacza rok bazowy, pomarańczowy rok porównywany. Możesz wskazać dowolne dwa różne lata z zapisanymi sesjami. Przycisk **⇄** zamienia lata miejscami. Zmiany w powiększeniu dotyczą tylko otwartego okna.
+
+- Wybierz miarę pod latami. Przykładowo w zestawieniu miesięcznym możesz porównać liczbę sesji albo średnią liczbę graczy. Bez sesji w miesiącu nie ma średniej.
+- **Zmiana** to wynik roku porównywanego minus wynik bazowy. Wzrost z 8 do 12 sesji to **+4** i **+50%**. Jeśli wartość bazowa wynosi 0, kreska zastępuje zmianę procentową.
+- Dla udziałów tabela podaje punkty procentowe. Wzrost z 30% do 40% to **+10 p.p.** W statystyce **Sesje według lat** udział odnosi się do wszystkich sesji z rozpoznanym rokiem.
+- W rankingach wybierz **Miejsce w rankingu**. Przejście z 5. na 2. miejsce to **↑ 3**. **Wejście** oznacza obecność tylko w roku porównywanym, **Poza** tylko w bazowym. Przy porównywaniu liczby sesji brak wystąpień w jednym roku liczy się jako 0.
 
 #### Jak czytać wykres „Przygody i kampanie”
 
@@ -118,9 +130,9 @@ Kliknij **Powiększ**, aby zobaczyć pełny rok lub wyróżnione miejsca TOP 10.
 **Najłatwiejszy sposób - nie wymaga instalacji Python!**
 
 1. Przejdź do [Releases](https://github.com/ZuraffPL/sesyjka/releases/latest)
-2. Pobierz [Sesyjka-v0.4.62.exe](https://github.com/ZuraffPL/sesyjka/releases/download/v0.4.62/Sesyjka-v0.4.62.exe) i [plik z sumą SHA256](https://github.com/ZuraffPL/sesyjka/releases/download/v0.4.62/Sesyjka-v0.4.62_SHA256.txt).
+2. Pobierz [Sesyjka-v0.4.64.exe](https://github.com/ZuraffPL/sesyjka/releases/download/v0.4.64/Sesyjka-v0.4.64.exe) i [plik z sumą SHA256](https://github.com/ZuraffPL/sesyjka/releases/download/v0.4.64/Sesyjka-v0.4.64_SHA256.txt).
 3. Porównaj sumę kontrolną pobranego pliku z wartością podaną w wydaniu.
-4. Uruchom `Sesyjka-v0.4.62.exe`.
+4. Uruchom `Sesyjka-v0.4.64.exe`.
 
 #### ⚠️ Fałszywe alarmy antywirusowe
 
@@ -146,8 +158,8 @@ Kliknij **Powiększ**, aby zobaczyć pełny rok lub wyróżnione miejsca TOP 10.
 3. **Weryfikuj autentyczność**:
    - Zawsze pobieraj z oficjalnego repozytorium GitHub
    - Link: https://github.com/ZuraffPL/sesyjka/releases/latest
-   - Suma **SHA256** dla `Sesyjka-v0.4.62.exe` jest dostępna w opisie wydania i w pliku `Sesyjka-v0.4.62_SHA256.txt`.
-   - W PowerShell uruchom `Get-FileHash Sesyjka-v0.4.62.exe -Algorithm SHA256`.
+   - Suma **SHA256** dla `Sesyjka-v0.4.64.exe` jest dostępna w opisie wydania i w pliku `Sesyjka-v0.4.64_SHA256.txt`.
+   - W PowerShell uruchom `Get-FileHash Sesyjka-v0.4.64.exe -Algorithm SHA256`.
 
 ### 🔧 Opcja 2: Instalacja ze źródeł
 
@@ -253,6 +265,12 @@ Aplikacja automatycznie tworzy i zarządza następującymi bazami SQLite:
 | Budowanie EXE | `PyInstaller` | Budowanie samodzielnego pliku `.exe` dla Windows |
 
 ## 📝 Changelog
+
+### v0.4.64 (31.12.2026)
+- 🏆 **Najdłuższe kampanie** — sprawdź, które kampanie miały najwięcej sesji w wybranym roku lub we wszystkich latach. Ten sam tytuł w różnych systemach liczy się osobno. Kampanie z równą liczbą sesji dzielą miejsce.
+- 📊 **Porównaj lata** — w każdej z 10 statystyk wybierz dwa lata i miarę. Wykres i tabela pokazują oba wyniki na karcie i w powiększeniu. Przycisk ⇄ odwraca kierunek porównania.
+- 📈 **Różnice i zmiany w rankingach** — zobacz zmianę liczbową i procentową, różnicę udziałów w punktach procentowych oraz awanse i spadki graczy lub kampanii. Przy zerowej podstawie kreska zastępuje procent.
+- 💾 **Ustawienia kart** — każda karta zapamiętuje tryb, lata i miarę. Zmiany w powiększeniu dotyczą tylko otwartego okna.
 
 ### v0.4.62 (30.12.2026)
 - 📊 **Wszystkie lata** — porównaj role MG i gracza oraz liczbę sesji w poszczególnych systemach w całej bazie lub w wybranym roku.
